@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed — awaiting Human Owner approval |
+| Status | Accepted (Human Owner, 19 December 2026) |
 | Date | 19 December 2026 |
 | Decider | Human Owner |
 | Affects | LAB-06 §06.2.4, LAB-07 §07.6.7, §07.6.9, LAB-09 §09.5.3, §09.6.4 |

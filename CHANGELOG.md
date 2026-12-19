@@ -12,7 +12,7 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 - Configuration test harness in `tests/config/` (sandbox installer, preflight, hook-level suite, live runbook) and the record `docs/validation/CT-FCP-0.1.0.md` (hook level 44/44; live run with Claude Code 2.1.353: 19 PASS, CT-20 not applicable).
 
 - `tools/factory-sync` (bootstrap, adopt, upgrade, verify, render-settings, publish-evidence) and `tools/factory-checks` (gatekeeper for the seven required checks, CI job runner, identity policy), with 35 tests in `tests/tools/`.
-- ADR-0002 (proposed): `.factory/ci.yaml` and `.factory/model-thresholds.yaml` as governed project declarations.
+- ADR-0002 (accepted): `.factory/ci.yaml` and `.factory/model-thresholds.yaml` as governed project declarations.
 
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
