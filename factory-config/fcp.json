@@ -2,7 +2,7 @@
   "name": "QuantumSky_Lab Factory Configuration Package",
   "id": "FCP",
   "version": "0.2.0",
-  "status": "draft - not released; adds the gatekeeper workflow (roadmap step 6)",
+  "status": "released 2026-12-19 - pilot project only; see docs/validation/CT-FCP-0.2.0.md and SEC-FCP-0.2.0.md",
   "lab_baseline": "LAB-01..LAB-09: 1.0",
   "claude_code_min_version": "2.1.295",
   "python_min_version": "3.8",
@@ -79,5 +79,6 @@
     ".claude/settings.json": "rendered with .factory/project-settings.json into .claude/settings.json",
     "github/": ".github/ (templates, labels, workflows; CODEOWNERS is project-owned, created by factory-sync bootstrap)",
     "managed/managed-settings.json": "factory machines and CI runners, not the project repository"
-  }
+  },
+  "validated_with": "Claude Code 2.1.353 (hooks and agents, carried over from 0.1.0)"
 }

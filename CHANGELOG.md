@@ -25,6 +25,15 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
 
+## [FCP 0.2.0] — 19 December 2026
+
+Released for the pilot project only. Approved by the Human Owner on 19 December 2026.
+
+- Adds `factory-gatekeeper.yml` (seven required checks) and `factory-qa.yml` (CI assessment, ID-QA publication) to `.github/workflows/`; PR template gains `EP:` / `Task:` link lines.
+- `.claude/` content unchanged from 0.1.0 except version strings; hook-level suite 44/44, tool tests 57/57.
+- Identities: labfactory-dev, labfactory-qa, labfactory-sync (policy.json).
+- Validation of the GitHub layer happens in the pilot (GH-00, LAB-08); security review PASS WITH OBSERVATIONS (`docs/validation/SEC-FCP-0.2.0.md`).
+
 ## [FCP 0.1.0] — 19 December 2026
 
 Released for factory-internal use (configuration tests and the pilot). Approved by the Human Owner on 19 December 2026.
