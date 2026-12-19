@@ -2,7 +2,12 @@
 """Create or update the LAB-07 rulesets on a project repository (07.4.3, 07.4.3A, 07.4.4).
 
 Usage (as the Human Owner, with `gh auth login` done):
-  python3 tools/github/apply_rulesets.py --repo OWNER/REPO [--only R-MAIN,R-EVID] [--dry-run]
+  python3 tools/github/apply_rulesets.py --repo OWNER/REPO --stage bootstrap|protect [--dry-run]
+  python3 tools/github/apply_rulesets.py --repo OWNER/REPO --only R-MAIN,R-EVID [--dry-run]
+
+Stages (LAB-09 B4, B6):
+  bootstrap  R-MAIN without required status checks, R-SRC, R-TAG
+  protect    R-EVID, R-EVID-LOCK, and R-MAIN with the seven required checks
 
 App IDs come from tools/factory-checks/policy.json (dev/qa/sync_identity.app_id).
 Order matters during onboarding (LAB-09 B4-B6): apply R-SRC, R-EVID, R-EVID-LOCK, R-TAG first;
@@ -44,11 +49,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True)
     ap.add_argument("--only")
+    ap.add_argument("--stage", choices=["bootstrap", "protect"])
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     with open(POLICY, encoding="utf-8") as fh:
         policy = json.load(fh)
-    wanted = set(a.only.split(",")) if a.only else None
+    stages = {"bootstrap": {"R-MAIN", "R-SRC", "R-TAG"}, "protect": {"R-EVID", "R-EVID-LOCK", "R-MAIN"}}
+    if a.stage and a.only:
+        ap.error("use --stage or --only, not both")
+    wanted = set(a.only.split(",")) if a.only else stages.get(a.stage)
     templates = sorted(glob.glob(os.path.join(HERE, "rulesets", "*.json")))
     existing = {} if a.dry_run else {r["name"]: r["id"] for r in gh(["repos/%s/rulesets" % a.repo])}
     for path in templates:
@@ -57,6 +66,8 @@ def main():
             continue
         with open(path, encoding="utf-8") as fh:
             body = render(json.load(fh), policy)
+        if name == "R-MAIN" and a.stage == "bootstrap":
+            body["rules"] = [r for r in body["rules"] if r["type"] != "required_status_checks"]
         if a.dry_run:
             print("== %s\n%s" % (name, json.dumps(body, indent=2)))
             continue

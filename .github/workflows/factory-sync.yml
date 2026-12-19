@@ -9,13 +9,18 @@ on:
         description: Project repository name (owner QuangAPL)
         required: true
       command:
-        description: adopt (first FCP) or upgrade
+        description: bootstrap (B3, empty repository), adopt (B5, first FCP) or upgrade
         type: choice
-        options: [adopt, upgrade]
+        options: [bootstrap, adopt, upgrade]
         default: upgrade
       fcp_commit:
-        description: Factory commit that contains the released FCP (40-character SHA)
-        required: true
+        description: Factory commit that contains the released FCP (40-character SHA; ignored for bootstrap)
+        required: false
+        default: ""
+      project_title:
+        description: Human-readable project name (bootstrap only)
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -32,11 +37,14 @@ jobs:
       PROJECT: ${{ inputs.project }}
       COMMAND: ${{ inputs.command }}
       FCP_COMMIT: ${{ inputs.fcp_commit }}
+      PROJECT_TITLE: ${{ inputs.project_title }}
     steps:
       - name: Validate inputs
         run: |
           [[ "$PROJECT" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid project name"; exit 1; }
-          [[ "$FCP_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::fcp_commit must be a full SHA"; exit 1; }
+          if [ "$COMMAND" != "bootstrap" ]; then
+            [[ "$FCP_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::fcp_commit must be a full SHA"; exit 1; }
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -63,6 +71,16 @@ jobs:
             clone --quiet "https://github.com/$GITHUB_REPOSITORY_OWNER/$PROJECT.git" "$RUNNER_TEMP/project"
           git -C "$RUNNER_TEMP/project" config user.name "$SLUG[bot]"
           git -C "$RUNNER_TEMP/project" config user.email "${bot_id}+${SLUG}[bot]@users.noreply.github.com"
+          if [ "$COMMAND" = "bootstrap" ]; then
+            # B3: initial commit straight to main of an EMPTY, still unprotected repository
+            [ -z "$(git -C "$RUNNER_TEMP/project" rev-parse --verify --quiet HEAD)" ] || { echo "::error::repository is not empty"; exit 1; }
+            git -C "$RUNNER_TEMP/project" checkout --quiet -b main
+            python3 tools/factory-sync/factory_sync.py bootstrap "$RUNNER_TEMP/project" --name "${PROJECT_TITLE:-$PROJECT}" --commit
+            git -C "$RUNNER_TEMP/project" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push --quiet origin main
+            echo "Bootstrapped $PROJECT (B3). Next: apply rulesets stage bootstrap (B4), then run adopt (B5)."
+            exit 0
+          fi
           python3 tools/factory-sync/factory_sync.py "$COMMAND" "$RUNNER_TEMP/project" --fcp "$FCP_COMMIT" --commit
           branch=$(git -C "$RUNNER_TEMP/project" branch --show-current)
           git -C "$RUNNER_TEMP/project" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
