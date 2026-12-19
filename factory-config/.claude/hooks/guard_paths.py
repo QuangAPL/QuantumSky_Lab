@@ -8,6 +8,7 @@ Fails closed on malformed input, unknown roles, and unresolvable paths.
 import os
 import sys
 
+sys.dont_write_bytecode = True  # keep .claude/hooks free of __pycache__
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import factory_common as fc  # noqa: E402

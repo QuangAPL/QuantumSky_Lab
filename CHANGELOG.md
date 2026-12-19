@@ -9,7 +9,7 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 - ADR-0001: GitHub account model (personal account, public repositories, GitHub Free).
 - Repository skeleton: `docs/decisions`, `docs/validation`, `factory-config`, `onboarding-kit`, `tools/factory-sync`, `tools/factory-checks`, `tests/config`, `tests/validation`.
 
-- Configuration test harness in `tests/config/` (sandbox installer, preflight, hook-level suite, live runbook) and the record `docs/validation/CT-FCP-0.1.0.md` (hook level 44/44 passed; live run pending).
+- Configuration test harness in `tests/config/` (sandbox installer, preflight, hook-level suite, live runbook) and the record `docs/validation/CT-FCP-0.1.0.md` (hook level 44/44; live run with Claude Code 2.1.353: 19 PASS, CT-20 not applicable).
 
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
