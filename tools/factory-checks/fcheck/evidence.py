@@ -35,24 +35,24 @@ def evidence_path(ep_id, sha):
 def provenance(repo, ref, path, qa_identity):
     """Verify append-only publication by the QA identity (LAB-07 07.4.4, 07.7.6 step 5).
 
-    Returns (publication_commit, problems). Every file under `path` must have been
-    added in one commit authored by the QA identity and never modified or deleted.
+    Returns (first_publication_commit, problems). Every file under `path` must have been
+    added by a commit authored by the QA identity and never modified or deleted afterwards.
+    QA, security review, and model validation may publish to the same SHA directory in
+    separate commits, each adding new files only.
     """
     out = git(repo, "log", "--format=%x1e%H%x00%an%x00%ae", "--name-status", "--no-renames", ref, "--", path)
     records = [r for r in out.split("\x1e") if r.strip()]
     problems = []
     if not records:
         return None, ["no publication found at %s:%s" % (ref, path)]
-    if len(records) > 1:
-        problems.append("evidence path changed after publication (%d commits touch it; append-only violated)"
-                        % len(records))
     head, *changes = records[-1].strip("\n").split("\n")
     sha, name, email = head.split("\x00")
     for rec in records:
         lines = rec.strip("\n").split("\n")
         for ch in lines[1:]:
             if ch and not ch.startswith("A\t"):
-                problems.append("evidence file modified or deleted after publication: %s" % ch.replace("\t", " "))
+                problems.append("evidence file modified or deleted after publication (append-only violated): %s"
+                                % ch.replace("\t", " "))
     for rec in records:
         _, n, e = rec.strip("\n").split("\n")[0].split("\x00")
         if not identity_matches(qa_identity, n, e):

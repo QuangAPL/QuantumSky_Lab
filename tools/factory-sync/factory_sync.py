@@ -281,20 +281,30 @@ def cmd_publish(a):
         if subprocess.run(["git", "-C", proj, "cat-file", "-e", sha + "^{commit}"], capture_output=True).returncode:
             errors.append("%s: commit not in this repository" % sha[:12])
         target = ev.evidence_path(ep_id, sha)
-        if branch_exists and subprocess.run(["git", "-C", proj, "cat-file", "-e", "%s:%s" % (a.branch, target)],
-                                            capture_output=True).returncode == 0:
-            errors.append("%s already published (append-only)" % target)
         errs = []
+        manifest = {}
+        present = set(os.listdir(d))
+        if not present & {"qa-verdict.json", "security-review.json", "model-validation.yaml"}:
+            errs.append("package contains no qa-verdict.json, security-review.json or model-validation.yaml")
         try:
-            with open(os.path.join(d, "manifest.yaml"), encoding="utf-8") as fh:
-                manifest = load_yaml(fh.read(), "manifest.yaml") or {}
-            ev.validate_manifest(manifest, ep_id, sha, errs, require_publication=False)
-            with open(os.path.join(d, "qa-verdict.json"), encoding="utf-8") as fh:
-                verdict = load_json_text(fh.read(), "qa-verdict.json")
-            ev.validate_verdict(verdict, ep_id, verdict.get("task_id"), sha, "independent-qa", errs)
+            if "qa-verdict.json" in present or "manifest.yaml" in present:
+                with open(os.path.join(d, "manifest.yaml"), encoding="utf-8") as fh:
+                    manifest = load_yaml(fh.read(), "manifest.yaml") or {}
+                ev.validate_manifest(manifest, ep_id, sha, errs, require_publication=False)
+                with open(os.path.join(d, "qa-verdict.json"), encoding="utf-8") as fh:
+                    verdict = load_json_text(fh.read(), "qa-verdict.json")
+                ev.validate_verdict(verdict, ep_id, verdict.get("task_id"), sha, "independent-qa", errs)
+            if "security-review.json" in present:
+                with open(os.path.join(d, "security-review.json"), encoding="utf-8") as fh:
+                    review = load_json_text(fh.read(), "security-review.json")
+                ev.validate_verdict(review, ep_id, None, sha, "security-reviewer", errs, what="security-review.json")
+            if "model-validation.yaml" in present:
+                with open(os.path.join(d, "model-validation.yaml"), encoding="utf-8") as fh:
+                    model = load_yaml(fh.read(), "model-validation.yaml") or {}
+                if model.get("commit_sha") != sha:
+                    errs.append("model-validation.yaml names %s, not %s" % (model.get("commit_sha"), sha))
         except (OSError, InputError) as exc:
             errs.append(str(exc))
-            manifest = {}
         for ref in ev.referenced_artifacts(manifest):
             if not os.path.isfile(os.path.join(d, ref)):
                 errs.append("referenced artifact missing: %s" % ref)
@@ -311,6 +321,10 @@ def cmd_publish(a):
                     hits = ev.scan_sensitive(fh.read().decode("utf-8", errors="ignore"))
                 if hits:
                     errors.append("sensitive data in %s/%s: %s" % (target, rel, ", ".join(hits)))
+                if branch_exists and subprocess.run(
+                        ["git", "-C", proj, "cat-file", "-e", "%s:%s/%s" % (a.branch, target, rel)],
+                        capture_output=True).returncode == 0:
+                    errors.append("%s/%s already published (append-only)" % (target, rel))
                 files.append((target + "/" + rel, p, rel == "manifest.yaml"))
     if total > MAX_TOTAL:
         errors.append("evidence exceeds %d bytes in total" % MAX_TOTAL)

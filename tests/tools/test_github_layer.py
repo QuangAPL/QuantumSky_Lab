@@ -145,7 +145,9 @@ class WorkflowStructureTest(unittest.TestCase):
     def test_actions_pinned_to_full_sha(self):
         for wf in glob.glob(os.path.join(ROOT, "factory-config/github/workflows/*.yml")) + \
                   glob.glob(os.path.join(ROOT, ".github/workflows/*.yml")):
-            for use in re.findall(r"uses:\s*(\S+)", open(wf).read()):
+            with open(wf) as fh:
+                text = fh.read()
+            for use in re.findall(r"uses:\s*(\S+)", text):
                 self.assertRegex(use, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$", "%s in %s" % (use, wf))
 
     def test_head_sha_from_event_and_no_checkout_credentials(self):
@@ -154,6 +156,37 @@ class WorkflowStructureTest(unittest.TestCase):
             for step in job.get("steps", []):
                 if "actions/checkout" in str(step.get("uses", "")):
                     self.assertFalse(step["with"]["persist-credentials"])
+
+
+class QAWorkflowTest(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(ROOT, "factory-config/github/workflows/factory-qa.yml")) as fh:
+            self.text = fh.read()
+        self.wf = yaml.safe_load(self.text)
+
+    def job_text(self, name):
+        return yaml.safe_dump(self.wf["jobs"][name])
+
+    def test_secrets_are_confined(self):
+        self.assertIn("ANTHROPIC_API_KEY", self.job_text("assess"))
+        self.assertNotIn("QA_APP", self.job_text("assess"))
+        self.assertIn("QA_APP_PRIVATE_KEY", self.job_text("publish"))
+        self.assertNotIn("ANTHROPIC", self.job_text("publish"))
+        self.assertEqual(self.wf["jobs"]["assess"]["permissions"], {"contents": "read"})
+
+    def test_prerequisites_and_review_profile(self):
+        prep = self.job_text("prepare")
+        for c in ("factory/pr-hygiene", "factory/self-test", "factory/ci", "factory/config-integrity"):
+            self.assertIn(c, prep)
+        self.assertIn("--settings .claude/profiles/review.json", self.text)
+        self.assertIn("/etc/claude-code/managed-settings.json", self.text)
+        self.assertIn("the assessment modified the deliverable", self.text)
+
+    def test_publisher_runs_no_candidate_code(self):
+        steps = self.wf["jobs"]["publish"]["steps"]
+        project = [s for s in steps if s.get("with", {}).get("path") == "project"][0]
+        self.assertNotIn("ref", project["with"])  # default branch, read as data
+        self.assertNotIn("python3 project/", self.job_text("publish"))
 
 
 class RulesetTest(unittest.TestCase):

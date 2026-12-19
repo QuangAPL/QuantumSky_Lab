@@ -6,9 +6,10 @@ Usage:  python3 tools/factory-checks/scan_security.py --repo PROJECT --base BASE
 Produces the data that factory/security evaluates:
   secret_scan      added lines of the diff, factory secret patterns (values are never printed)
   dependency_scan  pip-audit on requirements*.txt (success when the project has no Python manifests)
-  images           one entry per Dockerfile. Image build, vulnerability scan by digest, and SBOM need
-                   Trivy and Syft on the runner; when they are not available the image entry concludes
-                   "unavailable", which keeps factory/security BLOCKED (fail closed).
+  images           one entry per Dockerfile: docker build, Trivy vulnerability scan of the built image
+                   (identified by its image ID), and an SPDX SBOM from Syft written next to the results
+                   file. Missing tools or a failed build give "unavailable"/"failure", which keeps
+                   factory/security BLOCKED (fail closed).
 GitHub secret scanning with push protection remains the platform control (LAB-07 07.8.2).
 """
 import argparse
@@ -74,16 +75,49 @@ def dependency_scan(repo):
     return {"conclusion": "success" if ok else "failure", "manifests": results}
 
 
-def images(repo, out_dir):
-    dockerfiles = [p for p in glob.glob(os.path.join(repo, "**", "Dockerfile"), recursive=True)
-                   if "/.git/" not in p]
+def _run(args, cwd=None, timeout=1800):
+    try:
+        p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return -1, "", str(exc)
+
+
+def images(repo, out_dir, head):
+    """Build every Dockerfile, scan the image by ID with Trivy, and write an SPDX SBOM with Syft."""
+    dockerfiles = sorted(p for p in glob.glob(os.path.join(repo, "**", "Dockerfile"), recursive=True)
+                         if "/.git/" not in p and "/.factory-tools/" not in p)
+    missing = [t for t in ("docker", "trivy", "syft") if not shutil.which(t)]
     entries = []
-    for df in sorted(dockerfiles):
+    for df in dockerfiles:
         rel = os.path.relpath(df, repo)
-        entries.append({"name": rel, "digest": None,
-                        "scan": {"conclusion": "unavailable",
-                                 "note": "image build/scan/SBOM tooling (Trivy, Syft) not configured in v0.1"},
-                        "sbom": None})
+        slug = re.sub(r"[^a-z0-9]+", "-", os.path.dirname(rel).lower()).strip("-") or "root"
+        entry = {"name": rel, "digest": None, "scan": {"conclusion": "unavailable"}, "sbom": None}
+        entries.append(entry)
+        if missing:
+            entry["scan"]["note"] = "tools not installed: %s" % ", ".join(missing)
+            continue
+        tag = "qts-scan/%s:%s" % (slug, head[:12])
+        code, _, err = _run(["docker", "build", "-q", "-f", df, "-t", tag, os.path.dirname(df)])
+        if code != 0:
+            entry["scan"] = {"conclusion": "failure", "note": "image build failed: %s" % err.strip()[-300:]}
+            continue
+        code, out, _ = _run(["docker", "image", "inspect", "--format", "{{.Id}}", tag])
+        entry["digest"] = out.strip() if code == 0 else None
+        code, out, err = _run(["trivy", "image", "--quiet", "--scanners", "vuln", "--format", "json", tag])
+        counts = {}
+        try:
+            for res in json.loads(out).get("Results") or []:
+                for v in res.get("Vulnerabilities") or []:
+                    sev = str(v.get("Severity", "UNKNOWN")).lower()
+                    counts[sev] = counts.get(sev, 0) + 1
+            entry["scan"] = {"conclusion": "success" if code == 0 else "failure", "counts": counts,
+                             "tool": "trivy"}
+        except ValueError:
+            entry["scan"] = {"conclusion": "failure", "note": "trivy output unreadable: %s" % err.strip()[-300:]}
+        sbom = "sbom-%s.spdx.json" % slug
+        code, _, err = _run(["syft", tag, "-o", "spdx-json=%s" % os.path.join(out_dir, sbom)])
+        entry["sbom"] = sbom if code == 0 and os.path.isfile(os.path.join(out_dir, sbom)) else None
     return entries
 
 
@@ -96,10 +130,10 @@ def main():
     repo = os.path.realpath(a.repo)
     head = resolve(repo, "HEAD")
     base = resolve(repo, a.base)
-    res = {"head_sha": head, "scanner": "factory scan_security 0.1",
+    res = {"head_sha": head, "scanner": "factory scan_security 0.2",
            "secret_scan": secret_scan(repo, base, head),
            "dependency_scan": dependency_scan(repo),
-           "images": images(repo, os.path.dirname(os.path.abspath(a.out)))}
+           "images": images(repo, os.path.dirname(os.path.abspath(a.out)), head)}
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(res, fh, indent=2)
     print(json.dumps({k: (v if k != "secret_scan" else {"conclusion": v["conclusion"],

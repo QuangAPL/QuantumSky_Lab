@@ -1,0 +1,73 @@
+# Factory repository: distribute a released FCP to a project as ID-SYNC (LAB-09 B5, 09.10).
+# Opens a pull request in the project; the Human Owner verifies, approves, and merges it.
+name: factory-sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Project repository name (owner QuangAPL)
+        required: true
+      command:
+        description: adopt (first FCP) or upgrade
+        type: choice
+        options: [adopt, upgrade]
+        default: upgrade
+      fcp_commit:
+        description: Factory commit that contains the released FCP (40-character SHA)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-sync-${{ inputs.project }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: ${{ inputs.project }}
+      COMMAND: ${{ inputs.command }}
+      FCP_COMMIT: ${{ inputs.fcp_commit }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$PROJECT" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid project name"; exit 1; }
+          [[ "$FCP_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::fcp_commit must be a full SHA"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: sync
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ inputs.project }}
+      - name: Generate the FCP change as ID-SYNC
+        env:
+          GH_TOKEN: ${{ steps.sync.outputs.token }}
+          SLUG: ${{ steps.sync.outputs.app-slug }}
+        run: |
+          python3 -m pip install --quiet -r tools/requirements.txt
+          expected=$(python3 -c "import json;print(json.load(open('tools/factory-checks/policy.json'))['sync_identity']['name'])")
+          [ "$expected" = "$SLUG[bot]" ] || { echo "::error::Sync App $SLUG[bot] is not the policy identity $expected"; exit 1; }
+          bot_id=$(gh api "users/${SLUG}%5Bbot%5D" --jq .id)
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            clone --quiet "https://github.com/$GITHUB_REPOSITORY_OWNER/$PROJECT.git" "$RUNNER_TEMP/project"
+          git -C "$RUNNER_TEMP/project" config user.name "$SLUG[bot]"
+          git -C "$RUNNER_TEMP/project" config user.email "${bot_id}+${SLUG}[bot]@users.noreply.github.com"
+          python3 tools/factory-sync/factory_sync.py "$COMMAND" "$RUNNER_TEMP/project" --fcp "$FCP_COMMIT" --commit
+          branch=$(git -C "$RUNNER_TEMP/project" branch --show-current)
+          git -C "$RUNNER_TEMP/project" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --quiet origin "$branch"
+          version=${branch#factory/fcp-}
+          gh pr create --repo "$GITHUB_REPOSITORY_OWNER/$PROJECT" --head "$branch" --base main \
+            --title "[FCP] $COMMAND FCP $version" \
+            --body "Factory-owned configuration only (ADR-0003). Source: $GITHUB_REPOSITORY@$FCP_COMMIT. Before approving, run \`python3 tools/factory-sync/factory_sync.py verify <project clone>\` on this branch and attach the output."

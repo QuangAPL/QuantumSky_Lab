@@ -8,11 +8,11 @@ Status of each part:
 |---|---|---|
 | Factory identities (GitHub Apps) | this guide, `tools/factory-checks/policy.json` | Human Owner action |
 | Rulesets R-MAIN, R-SRC, R-EVID, R-EVID-LOCK, R-TAG | `tools/github/rulesets/`, `tools/github/apply_rulesets.py` | Ready |
-| Gatekeeper workflow (7 required checks) | `factory-config/github/workflows/factory-gatekeeper.yml` (FCP 0.2.0) | Ready, validated with actionlint; live test on the pilot |
+| Gatekeeper workflow (7 required checks) | `factory-config/github/workflows/factory-gatekeeper.yml` (FCP 0.2.0) | Ready (actionlint); live test on the pilot |
+| QA / Security Review in CI with ID-QA publication | `factory-config/github/workflows/factory-qa.yml` (FCP 0.2.0) | Ready (actionlint); live test on the pilot |
+| Container image build, Trivy scan, Syft SBOM | gatekeeper `security-scan` job, `scan_security.py` 0.2 | Ready; checksums verified at run time |
+| factory-sync workflow (FCP PRs as ID-SYNC) | `.github/workflows/factory-sync.yml` (factory repository) | Ready (actionlint) |
 | Factory repository CI | `.github/workflows/factory-ci.yml` | Ready |
-| QA assessment and evidence publication workflows | — | Step 6B |
-| factory-sync workflow (adoption PRs as ID-SYNC) | — | Step 6B |
-| Container image scanning and SBOM (Trivy, Syft) | `scan_security.py` reports `unavailable` until configured | Step 6B |
 
 ## 1. Push the factory repository
 
@@ -69,6 +69,7 @@ The bot name is the App name plus `[bot]`. The gatekeeper accepts QA evidence on
 Only workflows that need an identity receive its key (LAB-07 §07.3.6). In each project repository that uses QA publication: **Settings → Secrets and variables → Actions → New repository secret**:
 
 - `QA_APP_ID`, `QA_APP_PRIVATE_KEY` (ID-QA)
+- `ANTHROPIC_API_KEY` — a **dedicated** key used only for factory QA, with a monthly spend limit set in the Claude Console, rotated on a schedule and after any suspected exposure (LAB-07 §07.7.2). The assessment job runs candidate code next to this key; never reuse a personal or production key.
 
 In the factory repository (for the factory-sync workflow, step 6B):
 
@@ -90,10 +91,22 @@ python3 tools/github/apply_rulesets.py --repo QuangAPL/<project> --only R-MAIN
 
 R-MAIN requires the seven `factory/*` checks with GitHub Actions (integration ID 15368) as the expected source, a code-owner review, dismissal of stale approvals, and an up-to-date branch, with no bypass actors. R-EVID lets only ID-QA write `factory/evidence`; R-EVID-LOCK forbids deletion and force pushes for everyone.
 
-## 6. Verify (GH-00)
+## 6. Run Independent QA and Security Review
+
+When `factory/pr-hygiene`, `factory/self-test`, `factory/ci` and `factory/config-integrity` are green on a pull request: **Actions → factory-qa → Run workflow**, enter the PR number and the role (`independent-qa`, then `security-reviewer` if the change is security-relevant). The workflow checks the prerequisites, assesses the exact head SHA in a fresh clone, publishes the evidence to `factory/evidence` as ID-QA, and re-runs the gatekeeper so that `factory/qa-decision` and `factory/security` are recomputed.
+
+## 7. Distribute the FCP to a project
+
+In the factory repository: **Actions → factory-sync → Run workflow** with the project name, `adopt` or `upgrade`, and the factory commit that released the FCP. ID-SYNC opens the pull request; you run `factory-sync verify`, approve, and merge (ADR-0003).
+
+## 8. Verify (GH-00)
 
 On the first project (the pilot, roadmap step 8), confirm and record in `docs/validation/`:
 
 - Rulesets accept the three Apps as bypass actors on a personally owned repository (ADR-0001 condition 5).
 - A status named `factory/ci` posted by any source other than GitHub Actions does not satisfy R-MAIN (CIT-14).
 - The Human Owner can approve and merge a PR authored by ID-DEV; ID-DEV cannot push `main` or `factory/evidence`.
+- The Trivy and Syft release assets and checksum file names match the workflow (versions 0.77.0 and 1.58.0).
+- Headless Claude Code in CI honours the managed settings at `/etc/claude-code/managed-settings.json`, the review profile, and the hooks (repeat CT-10, CT-11, CT-12 in CI).
+
+**Before releasing FCP 0.2.0:** fill in `policy.json` with the real App names, email suffixes, and App IDs. The gatekeeper and the publisher read the policy from the factory commit that released the FCP, so identities become part of the release.

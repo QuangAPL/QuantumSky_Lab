@@ -22,6 +22,7 @@ TITLE_RE = re.compile(r"^\[(EP-[A-Z0-9]+(?:-[A-Z0-9]+)*-([0-9]{4}))\]\[(TASK-([0
 SPEC_LINK_RE = re.compile(r"(docs/specs/[A-Za-z0-9._/-]+\.md)")
 SIZE_THRESHOLD = 400
 EXECUTABLE_STATES = ("READY", "IN_PROGRESS")
+SYNC_BRANCH_RE = re.compile(r"^factory/fcp-[0-9]+\.[0-9]+\.[0-9]+$")
 SECTIONS = ("SIZE", "CLEANUP", "HAPPY PATH", "EDGE CASES")
 
 
@@ -59,6 +60,28 @@ class Context:
         return set(self.pr.get("labels") or [])
 
 
+def sync_pr(ctx):
+    """True for an FCP distribution PR by ID-SYNC (ADR-0003).
+
+    All must hold: PR author is the sync login, branch factory/fcp-<semver>, every commit
+    authored by the sync identity, and only factory-owned configuration paths changed.
+    """
+    pr = ctx.pr or {}
+    if pr.get("author") != ctx.policy.get("sync_login") or not SYNC_BRANCH_RE.match(pr.get("head_ref") or ""):
+        return False
+    for line in git(ctx.repo, "log", "--format=%an%x00%ae", "%s..%s" % (ctx.base, ctx.head)).splitlines():
+        name, email = line.split("\x00")
+        if not identity_matches(ctx.policy.get("sync_identity"), name, email):
+            return False
+    for p in changed_paths(ctx.repo, ctx.base, ctx.head):
+        if p == ".github/CODEOWNERS" or not (p.startswith((".claude/", ".github/")) or p == "CLAUDE.md"):
+            return False
+    return True
+
+
+SYNC_NA = "FCP distribution PR by ID-SYNC (ADR-0003): factory-owned configuration only; "
+
+
 def _md_sections(text):
     out, cur = {}, None
     for line in text.splitlines():
@@ -78,6 +101,9 @@ def pr_hygiene(ctx):
     pr = ctx.pr
     if not pr:
         r.miss("pull request metadata not provided")
+        return r
+    if sync_pr(ctx):
+        r.not_applicable = SYNC_NA + "traceability through factory.lock and the FCP release record"
         return r
     if pr.get("head_sha") and pr["head_sha"] != ctx.head:
         r.error("pull request head %s differs from evaluated SHA" % pr["head_sha"])
@@ -180,6 +206,9 @@ def pr_hygiene(ctx):
 
 def self_test(ctx):
     r = Result("factory/self-test", ctx.head, ["QG03-C04", "QG04-C01"])
+    if sync_pr(ctx):
+        r.not_applicable = SYNC_NA + "no implementation task"
+        return r
     ep_id, task_id = ctx.ids()
     path = "docs/selftest/%s/%s.md" % (ep_id, task_id)
     text = show(ctx.repo, ctx.head, path, required=False)
@@ -325,6 +354,10 @@ def security(ctx):
 
 def qa_decision(ctx):
     r = Result("factory/qa-decision", ctx.head, ["QG05-C01", "QG05-C02", "QG05-C03", "QG05-C04"])
+    if sync_pr(ctx):
+        r.not_applicable = SYNC_NA + ("the FCP release was validated by CT-01 … CT-20 (LAB-06 06.9.6) and "
+                                      "factory/config-integrity verifies every file against that release")
+        return r
     ep_id, task_id = ctx.ids()
     qa_id = ctx.policy.get("qa_identity")
     vtext, pub, problems = ev.load_published(ctx.repo, ctx.evidence_ref, ep_id, ctx.head, qa_id, "qa-verdict.json")

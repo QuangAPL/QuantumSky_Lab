@@ -486,6 +486,55 @@ class FactoryToolsTest(unittest.TestCase):
         self.assertBlocked(r, "CLAUDE.md must begin")
         self.assertIn("CODEOWNERS must assign", r.summary())
 
+    # ------------------------------------------------------------ ADR-0003 FCP distribution PRs
+    def _sync_branch(self, name="labfactory-sync[bot]", path=".claude/rules/extra-note.md"):
+        git(self.p.dir, "switch", "-q", "-c", "factory/fcp-9.9.9", "main")
+        write(os.path.join(self.p.dir, path), "x\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "chore(fcp): upgrade",
+            env={"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": name})
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        return self.p.pr(author=POLICY["sync_login"], head_ref="factory/fcp-9.9.9", title="[FCP] upgrade FCP 9.9.9")
+
+    def test_adr0003_sync_pr_not_applicable(self):
+        pr = self._sync_branch()
+        for name in ("factory/pr-hygiene", "factory/self-test", "factory/qa-decision"):
+            r = self.run_check(name, self.p.ctx(pr=pr))
+            self.assertOpen(r)
+            self.assertEqual(r.outcome, "NOT_APPLICABLE")
+        self.assertBlocked(self.run_check("factory/config-integrity", self.p.ctx(pr=pr)), "FCP")
+
+    def test_adr0003_exemption_requires_sync_commits_and_paths(self):
+        pr = self._sync_branch(name="Somebody")
+        self.assertBlocked(self.run_check("factory/self-test", self.p.ctx(pr=pr)))
+        git(self.p.dir, "switch", "-q", "main")
+        git(self.p.dir, "branch", "-q", "-D", "factory/fcp-9.9.9")
+        pr = self._sync_branch(path="src/backdoor.py")
+        self.assertBlocked(self.run_check("factory/self-test", self.p.ctx(pr=pr)))
+
+    def test_security_review_published_after_qa(self):
+        self.p.task()
+        self.p.qa_package()
+        self.p.publish()
+        d = os.path.join(self.p.dir, ".evidence-out/evidence/%s/%s" % (EP, self.p.head))
+        write(os.path.join(d, "security-review.json"), json.dumps({
+            "ep_id": EP, "commit_sha": self.p.head, "outcome": "PASS", "gate_decision": "OPEN",
+            "evaluator_role": "security-reviewer", "findings": []}))
+        write(os.path.join(d, "artifacts/security/notes.md"), "ok\n")
+        self.p.publish()
+        ctx = self.p.ctx(pr=self.p.pr(labels=["security-review-required"]), security_results=self.p.security_results())
+        self.assertOpen(self.run_check("factory/security", ctx))
+        self.assertOpen(self.run_check("factory/qa-decision", ctx))
+
+    def test_republishing_a_file_is_refused(self):
+        self.p.task()
+        self.p.qa_package()
+        self.p.publish()
+        self.p.qa_package()
+        p = self.p.publish(check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("already published", p.stderr)
+
     # ------------------------------------------------------------ gatekeeper CLI
     def test_cli_exit_codes_and_json(self):
         self.p.task()

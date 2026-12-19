@@ -94,16 +94,34 @@ jobs:
           ref: ${{ needs.prepare.outputs.factory_commit }}
           path: .factory-tools
           persist-credentials: false
+      - name: Install Trivy and Syft (pinned versions, published checksums verified)
+        env:
+          TRIVY_VERSION: "0.77.0"
+          SYFT_VERSION: "1.58.0"
+        run: |
+          cd "$RUNNER_TEMP"
+          get() { curl -fsSLO --retry 3 "$1"; }
+          t="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          get "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$t"
+          get "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " $t\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum --check --strict -
+          s="syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          get "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/$s"
+          get "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_checksums.txt"
+          grep " $s\$" "syft_${SYFT_VERSION}_checksums.txt" | sha256sum --check --strict -
+          tar -xzf "$t" trivy && tar -xzf "$s" syft
+          sudo install trivy syft /usr/local/bin/
       - name: Secret, dependency and image scans
         run: |
           python3 -m pip install --quiet "$PYYAML" pip-audit==2.10.1
+          mkdir -p "$RUNNER_TEMP/security"
           python3 .factory-tools/tools/factory-checks/scan_security.py --repo . --base "$BASE_SHA" \
-            --out "$RUNNER_TEMP/security-results.json"
+            --out "$RUNNER_TEMP/security/security-results.json"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-results
-          path: ${{ runner.temp }}/security-results.json
+          path: ${{ runner.temp }}/security/
           if-no-files-found: ignore
           retention-days: 30
 
