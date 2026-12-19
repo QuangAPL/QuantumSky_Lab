@@ -37,6 +37,13 @@ def latest_released_fcp():
 
 
 FCP_COMMIT, FCP_VERSION = latest_released_fcp()
+
+
+def bot_email(identity):
+    return "1000" + POLICY[identity]["email_suffix"]
+
+
+QA_EMAIL, SYNC_EMAIL = bot_email("qa_identity"), bot_email("sync_identity")
 EP, TASK = "EP-DEMO-0001", "TASK-0001"
 BRANCH = "ep-0001/task-0001-subtract"
 SPEC = "docs/specs/EP-DEMO-0001/calculator.md"
@@ -158,7 +165,8 @@ class Project:
         return d
 
     def publish(self, check=True):
-        p = sh(ROOT, sys.executable, SYNC, "publish-evidence", self.dir, "--run-id", "local-1", check=check)
+        p = sh(ROOT, sys.executable, SYNC, "publish-evidence", self.dir, "--run-id", "local-1",
+               "--qa-email", QA_EMAIL, check=check)
         shutil.rmtree(os.path.join(self.dir, ".evidence-out"), ignore_errors=True)
         return p
 
@@ -362,6 +370,14 @@ class FactoryToolsTest(unittest.TestCase):
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "awaiting QA evidence")
 
+    def test_qa_evidence_with_right_name_but_wrong_email(self):
+        self.p.task()
+        self.p.qa_package()
+        p = sh(ROOT, sys.executable, SYNC, "publish-evidence", self.p.dir, "--run-id", "x",
+               "--qa-email", "attacker@example.com")
+        shutil.rmtree(os.path.join(self.p.dir, ".evidence-out"), ignore_errors=True)
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "not by the QA identity")
+
     def test_qa_evidence_by_wrong_identity(self):
         self.p.task()
         git(self.p.dir, "switch", "-q", "--orphan", "factory/evidence")
@@ -380,7 +396,8 @@ class FactoryToolsTest(unittest.TestCase):
         git(self.p.dir, "switch", "-q", "factory/evidence")
         path = os.path.join(self.p.dir, "evidence/%s/%s/artifacts/run.log" % (EP, self.p.head))
         write(path, "tampered\n")
-        env = {"GIT_AUTHOR_NAME": POLICY["qa_identity"]["name"], "GIT_COMMITTER_NAME": POLICY["qa_identity"]["name"]}
+        env = {"GIT_AUTHOR_NAME": POLICY["qa_identity"]["name"], "GIT_COMMITTER_NAME": POLICY["qa_identity"]["name"],
+               "GIT_AUTHOR_EMAIL": QA_EMAIL}
         git(self.p.dir, "commit", "-qam", "edit", env=env)
         git(self.p.dir, "switch", "-q", BRANCH)
         self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "append-only")
@@ -487,12 +504,13 @@ class FactoryToolsTest(unittest.TestCase):
         self.assertIn("CODEOWNERS must assign", r.summary())
 
     # ------------------------------------------------------------ ADR-0003 FCP distribution PRs
-    def _sync_branch(self, name="labfactory-sync[bot]", path=".claude/rules/extra-note.md"):
+    def _sync_branch(self, name=None, path=".claude/rules/extra-note.md"):
+        name = name or POLICY["sync_identity"]["name"]
         git(self.p.dir, "switch", "-q", "-c", "factory/fcp-9.9.9", "main")
         write(os.path.join(self.p.dir, path), "x\n")
         git(self.p.dir, "add", "-A")
         git(self.p.dir, "commit", "-q", "-m", "chore(fcp): upgrade",
-            env={"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": name})
+            env={"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": name, "GIT_AUTHOR_EMAIL": SYNC_EMAIL})
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         return self.p.pr(author=POLICY["sync_login"], head_ref="factory/fcp-9.9.9", title="[FCP] upgrade FCP 9.9.9")
 
