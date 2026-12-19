@@ -21,8 +21,10 @@ The product requirements are **not** written in advance: producing them is part 
 | B4 | Human Owner | `python3 tools/github/apply_rulesets.py --repo QuangAPL/qts-pilot-fx --stage bootstrap` and `python3 tools/github/apply_labels.py --repo QuangAPL/qts-pilot-fx` |
 | B5 | ID-SYNC, Human Owner | factory-sync → Run: `adopt`, fcp_commit `0af70b2bb5387bbdeb7c0602ce573ee0a8773c16`. Clone the PR branch, run `python3 tools/factory-sync/factory_sync.py verify <clone>`, paste the output in the PR, approve, merge |
 | B6 | Human Owner | Install `labfactory-qa` on the repository; add secrets `QA_APP_ID`, `QA_APP_PRIVATE_KEY`, `ANTHROPIC_API_KEY` (dedicated, spend-limited); `apply_rulesets.py --stage protect` |
-| B7 | Human Owner | Install `labfactory-dev` on the repository |
+| B7 | Human Owner | Install `labfactory-dev` on the repository; `apply_rulesets.py --stage agents` (adds ID-DEV to R-SRC) |
 | B8 | Factory roles | Phase 2 below is the project validation |
+
+GH-00 finding (19 December 2026): on a personally owned repository GitHub accepts a GitHub App as a ruleset bypass actor only after the App is installed on that repository ("Actor … integration must be part of the ruleset source or owner organization"). The stages therefore add each App when it is installed.
 
 Deviation recorded for the pilot: the seven required checks are added to R-MAIN at B6 through the rulesets API without waiting for a verification PR; the first task PR is the verification run (GH-00 confirms that the API accepts check names not yet seen).
 

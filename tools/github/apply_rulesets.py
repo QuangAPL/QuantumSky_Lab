@@ -5,9 +5,11 @@ Usage (as the Human Owner, with `gh auth login` done):
   python3 tools/github/apply_rulesets.py --repo OWNER/REPO --stage bootstrap|protect [--dry-run]
   python3 tools/github/apply_rulesets.py --repo OWNER/REPO --only R-MAIN,R-EVID [--dry-run]
 
-Stages (LAB-09 B4, B6):
-  bootstrap  R-MAIN without required status checks, R-SRC, R-TAG
-  protect    R-EVID, R-EVID-LOCK, and R-MAIN with the seven required checks
+Stages (LAB-09 B4, B6, B7). GitHub accepts an App as bypass actor only once the App is
+installed on the repository, so each stage names only the Apps installed by then:
+  bootstrap  (B4) R-MAIN without required status checks; R-SRC with ID-SYNC; R-TAG
+  protect    (B6, after installing ID-QA) R-EVID, R-EVID-LOCK, R-MAIN with the seven required checks
+  agents     (B7, after installing ID-DEV) R-SRC with ID-DEV and ID-SYNC
 
 App IDs come from tools/factory-checks/policy.json (dev/qa/sync_identity.app_id).
 Order matters during onboarding (LAB-09 B4-B6): apply R-SRC, R-EVID, R-EVID-LOCK, R-TAG first;
@@ -41,7 +43,7 @@ def gh(args, payload=None):
     p = subprocess.run(["gh", "api"] + args + (["--input", "-"] if payload is not None else []),
                        input=json.dumps(payload) if payload is not None else None, capture_output=True, text=True)
     if p.returncode != 0:
-        raise SystemExit("gh api %s failed: %s" % (" ".join(args), p.stderr.strip()))
+        raise SystemExit("gh api %s failed: %s\n%s" % (" ".join(args), p.stderr.strip(), p.stdout.strip()))
     return json.loads(p.stdout or "null")
 
 
@@ -49,12 +51,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True)
     ap.add_argument("--only")
-    ap.add_argument("--stage", choices=["bootstrap", "protect"])
+    ap.add_argument("--stage", choices=["bootstrap", "protect", "agents"])
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     with open(POLICY, encoding="utf-8") as fh:
         policy = json.load(fh)
-    stages = {"bootstrap": {"R-MAIN", "R-SRC", "R-TAG"}, "protect": {"R-EVID", "R-EVID-LOCK", "R-MAIN"}}
+    stages = {"bootstrap": {"R-MAIN", "R-SRC", "R-TAG"}, "protect": {"R-EVID", "R-EVID-LOCK", "R-MAIN"},
+              "agents": {"R-SRC"}}
     if a.stage and a.only:
         ap.error("use --stage or --only, not both")
     wanted = set(a.only.split(",")) if a.only else stages.get(a.stage)
@@ -68,6 +71,9 @@ def main():
             body = render(json.load(fh), policy)
         if name == "R-MAIN" and a.stage == "bootstrap":
             body["rules"] = [r for r in body["rules"] if r["type"] != "required_status_checks"]
+        if name == "R-SRC" and a.stage == "bootstrap":
+            dev = policy["dev_identity"]["app_id"]
+            body["bypass_actors"] = [b for b in body["bypass_actors"] if b.get("actor_id") != dev]
         if a.dry_run:
             print("== %s\n%s" % (name, json.dumps(body, indent=2)))
             continue
