@@ -2,19 +2,72 @@
   "name": "QuantumSky_Lab Factory Configuration Package",
   "id": "FCP",
   "version": "0.1.0",
-  "status": "draft - not released; CT-01 to CT-20 pending (LAB-06 06.9.6)",
+  "status": "released 2026-12-19 - factory-internal use (CT and pilot); see docs/validation/SEC-FCP-0.1.0.md",
   "lab_baseline": "LAB-01..LAB-09: 1.0",
   "claude_code_min_version": "2.1.295",
   "python_min_version": "3.8",
   "model_policy": "All agents use model: inherit in FCP 0.x. Independent QA may be started with a different model (LAB-06 06.4.3).",
   "inventory": {
     "instructions": "CLAUDE.factory.md",
-    "rules": ["R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09"],
-    "agents": ["AG-01", "AG-02", "AG-03", "AG-04", "AG-05", "AG-06", "AG-07", "AG-08", "AG-09"],
-    "skills": ["SK-01", "SK-02", "SK-03", "SK-04", "SK-05", "SK-06", "SK-07", "SK-08", "SK-09", "SK-10", "SK-11", "SK-12", "SK-13", "SK-14", "SK-15", "SK-16"],
-    "hooks": ["HK-01", "HK-02", "HK-03", "HK-04", "HK-05", "HK-06"],
-    "profiles": ["PRF-DEV", "PRF-REVIEW", "PRF-RELEASE", "PRF-CI"],
-    "managed_settings": ["MS-01", "MS-02", "MS-03"]
+    "rules": [
+      "R-01",
+      "R-02",
+      "R-03",
+      "R-04",
+      "R-05",
+      "R-06",
+      "R-07",
+      "R-08",
+      "R-09"
+    ],
+    "agents": [
+      "AG-01",
+      "AG-02",
+      "AG-03",
+      "AG-04",
+      "AG-05",
+      "AG-06",
+      "AG-07",
+      "AG-08",
+      "AG-09"
+    ],
+    "skills": [
+      "SK-01",
+      "SK-02",
+      "SK-03",
+      "SK-04",
+      "SK-05",
+      "SK-06",
+      "SK-07",
+      "SK-08",
+      "SK-09",
+      "SK-10",
+      "SK-11",
+      "SK-12",
+      "SK-13",
+      "SK-14",
+      "SK-15",
+      "SK-16"
+    ],
+    "hooks": [
+      "HK-01",
+      "HK-02",
+      "HK-03",
+      "HK-04",
+      "HK-05",
+      "HK-06"
+    ],
+    "profiles": [
+      "PRF-DEV",
+      "PRF-REVIEW",
+      "PRF-RELEASE",
+      "PRF-CI"
+    ],
+    "managed_settings": [
+      "MS-01",
+      "MS-02",
+      "MS-03"
+    ]
   },
   "install_map": {
     "CLAUDE.factory.md": ".claude/CLAUDE.factory.md",
@@ -26,5 +79,6 @@
     ".claude/settings.json": "rendered with .factory/project-settings.json into .claude/settings.json",
     "github/": ".github/ (templates, CODEOWNERS, labels)",
     "managed/managed-settings.json": "factory machines and CI runners, not the project repository"
-  }
+  },
+  "validated_with": "Claude Code 2.1.353"
 }

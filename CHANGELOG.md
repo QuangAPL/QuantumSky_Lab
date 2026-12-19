@@ -5,7 +5,7 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 ## [Unreleased]
 
 ### Added
-- FCP 0.1.0 (draft) in `factory-config/`: `CLAUDE.factory.md`; rules R-01 … R-09; agents AG-01 … AG-09; skills SK-01 … SK-16 with output templates; hooks HK-01 … HK-06 (fail closed); profiles development / review / release / ci; managed settings; GitHub templates (CODEOWNERS, PR template, issue forms, state labels). Model policy: all agents `model: inherit`. Not released until CT-01 … CT-20 pass (LAB-06 §06.9.6).
+- FCP 0.1.0 in `factory-config/`: `CLAUDE.factory.md`; rules R-01 … R-09; agents AG-01 … AG-09; skills SK-01 … SK-16 with output templates; hooks HK-01 … HK-06 (fail closed); profiles development / review / release / ci; managed settings; GitHub templates (CODEOWNERS, PR template, issue forms, state labels). Model policy: all agents `model: inherit`. Not released until CT-01 … CT-20 pass (LAB-06 §06.9.6).
 - ADR-0001: GitHub account model (personal account, public repositories, GitHub Free).
 - Repository skeleton: `docs/decisions`, `docs/validation`, `factory-config`, `onboarding-kit`, `tools/factory-sync`, `tools/factory-checks`, `tests/config`, `tests/validation`.
 
@@ -13,6 +13,16 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
+
+## [FCP 0.1.0] — 19 December 2026
+
+Released for factory-internal use (configuration tests and the pilot). Approved by the Human Owner on 19 December 2026.
+
+- Compatibility: Claude Code ≥ 2.1.295, validated with 2.1.353; Python ≥ 3.8; LAB-01 … LAB-09 1.0.
+- Validation: CT-01 … CT-19 PASS, CT-20 not applicable (`docs/validation/CT-FCP-0.1.0.md`).
+- Security review: PASS WITH OBSERVATIONS (`docs/validation/SEC-FCP-0.1.0.md`).
+- Model policy: all agents `model: inherit`.
+- Not for client repositories or production until LAB-07 controls are validated.
 
 ## Specification baseline — 19 December 2026
 - LAB-01 … LAB-09: 1.0. LAB-09-POK: 0.1.

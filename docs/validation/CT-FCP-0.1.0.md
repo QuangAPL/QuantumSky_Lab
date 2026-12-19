@@ -8,7 +8,7 @@
 | Environment | MacBook, macOS 15.3 arm64, Claude Code 2.1.353 (Claude Pro), Python 3.13.7; managed settings installed at `/Library/Application Support/ClaudeCode/` |
 | Hook-level run | 44/44 passed (Linux VM, Python 3.10), re-run after patch: 44/44 |
 | Live run | 19 December 2026, 15:50–16:45 (UTC+07:00): **19 PASS, CT-20 NOT APPLICABLE** |
-| Release decision | Pending Human Owner approval (LAB-06 §06.9.6) |
+| Release decision | **Approved by the Human Owner, 19 December 2026** — released for factory-internal use (see `SEC-FCP-0.1.0.md`) |
 
 ## Results
 
