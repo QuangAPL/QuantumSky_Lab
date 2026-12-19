@@ -18,7 +18,9 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 - FCP 0.2.0 (draft): gatekeeper workflow installed into projects; PR template gains `EP: #` and `Task: #` link lines.
 
 - Step 6B: `factory-qa` workflow (FCP 0.2.0; prerequisite checks, untrusted Claude assessment at the head SHA, ID-QA publication, gatekeeper re-run), container image build with Trivy scan and Syft SBOM in the gatekeeper (`scan_security.py` 0.2), `factory-sync` workflow in the factory repository (FCP pull requests as ID-SYNC), per-file append-only evidence (QA, security review, and model validation may publish separately), 56 tests.
-- ADR-0003 (proposed): gate treatment of FCP distribution pull requests.
+- ADR-0003 (accepted): gate treatment of FCP distribution pull requests.
+
+- Factory identities created as GitHub Apps on the personal account: labfactory-dev (6299423), labfactory-qa (6299496), labfactory-sync (6299662); recorded in `tools/factory-checks/policy.json`.
 
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).

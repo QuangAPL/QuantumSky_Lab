@@ -3,18 +3,18 @@
   "human_owner": "QuangAPL",
   "dev_identity": {
     "name": "labfactory-dev[bot]",
-    "email_suffix": "",
-    "app_id": null
+    "email_suffix": "+labfactory-dev[bot]@users.noreply.github.com",
+    "app_id": 6299423
   },
   "qa_identity": {
     "name": "labfactory-qa[bot]",
-    "email_suffix": "",
-    "app_id": null
+    "email_suffix": "+labfactory-qa[bot]@users.noreply.github.com",
+    "app_id": 6299496
   },
   "sync_identity": {
     "name": "labfactory-sync[bot]",
-    "email_suffix": "",
-    "app_id": null
+    "email_suffix": "+labfactory-sync[bot]@users.noreply.github.com",
+    "app_id": 6299662
   },
   "sync_login": "labfactory-sync[bot]",
   "source_repository": "QuangAPL/QuantumSky_Lab",
