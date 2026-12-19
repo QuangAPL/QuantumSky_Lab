@@ -205,7 +205,7 @@ Before execution, the validation team must identify the exact baseline being tes
 | Quality Gate specification | Approved LAB-05 version |
 | Claude Code configuration | Approved LAB-06 version and FCP version |
 | GitHub and CI/CD | Accepted LAB-07 version and deployed implementation |
-| GitHub platform | Organization, plan, and enabled features (LAB-07 PR-01–PR-05) |
+| GitHub platform | Account type, plan, repository visibility, and enabled features (LAB-07 PR-01–PR-05) |
 | Claude Code runtime | Actual deployed version |
 | Managed settings | Deployed managed-settings version and hash |
 | Factory Configuration Package | FCP version, source commit and file hashes |
@@ -222,7 +222,7 @@ A validation result without an identifiable baseline is not sufficient for final
 The following environments and capabilities must be available as applicable:
 
 1. Factory development environment.
-2. Disposable validation repository owned by the **same GitHub organization and plan** as future project repositories, so that ruleset, CODEOWNERS, environment, and App behavior is representative (LAB-07 PR-01, PR-02).
+2. Disposable validation repository owned by the **same GitHub account, plan, and visibility** as future project repositories, so that ruleset, CODEOWNERS, environment, and App behavior is representative (LAB-07 PR-01, PR-02).
 3. Configured Claude Code CLI or desktop environment.
 4. CI runner with managed settings.
 5. GitHub repository with required identities and permissions.

@@ -174,13 +174,13 @@ A new repository cannot pass required checks before the gatekeeper and `factory.
 
 | Step | Action | Identity | Command / setting |
 |---|---|---|---|
-| B1 | Create empty repository in the factory organization | ID-HUMAN | GitHub UI or API |
-| B2 | Install ID-SYNC on the repository | ID-HUMAN | Organization App settings |
+| B1 | Create empty repository in the factory account | ID-HUMAN | GitHub UI or API |
+| B2 | Install ID-SYNC on the repository | ID-HUMAN | GitHub App installation settings |
 | B3 | Push initial commit: project template, `.gitignore`, CODEOWNERS (`*` → Human Owner) | ID-SYNC | `factory-sync bootstrap` |
 | B4 | Apply R-MAIN (without required checks), R-SRC, R-TAG | ID-HUMAN | FCP ruleset definitions |
 | B5 | Open FCP adoption PR; verify; review; merge | ID-SYNC opens; ID-HUMAN verifies and merges | `factory-sync adopt`, `factory-sync verify` |
 | B6 | Install ID-QA; initialize `factory/evidence`; apply R-EVID; run the documentation-only verification PR; add the seven required checks to R-MAIN (source: GitHub Actions) | ID-HUMAN, ID-QA, ID-SYNC | FCP ruleset definitions |
-| B7 | Install ID-DEV | ID-HUMAN | Organization App settings |
+| B7 | Install ID-DEV | ID-HUMAN | GitHub App installation settings |
 | B8 | Run project validation (O8) | Validation harness and factory roles | `checklists/project-validation-checklist.md` |
 
 B3–B6 is the **bootstrap window**: timestamps recorded, no agent activity allowed. O6 (project configuration) is done after B5 through a normal governed PR; it may precede or follow B6.
@@ -206,7 +206,7 @@ Onboarding is permitted according to the factory readiness status (LAB-09 §09.1
 
 Additional entry conditions:
 
-- The repository can be created in the factory GitHub organization on a plan that satisfies LAB-07 PR-01–PR-05.
+- The repository can be created in the factory GitHub account with a visibility and plan that satisfies LAB-07 PR-01–PR-05.
 - The factory GitHub Apps (ID-DEV, ID-QA, ID-SYNC) exist and can be installed on the new repository.
 - `tools/factory-sync` and `tools/factory-checks` are available at a version compatible with the target FCP.
 
@@ -340,8 +340,9 @@ The intake record is an information-gathering artifact. It does not itself autho
 - Operational Model:
 
 ## 2A. Platform Prerequisites
-- Repository can be created in the factory organization (PR-01): yes / no
-- Plan supports rulesets, CODEOWNERS, environment reviewers for this visibility (PR-02): yes / no
+- Repository can be created in the factory account (PR-01): yes / no
+- Repository visibility: public (Free) / private (paid plan; contains client code or data)
+- Plan supports rulesets and CODEOWNERS for this visibility; environment reviewers available or compensating release control applied (PR-02): yes / no
 
 ## 3. Mandatory Applicability Assessment
 
@@ -533,7 +534,7 @@ The project template contains **only project-owned skeleton content**, copied on
 
 ## 7.3 Repository Checklist (`checklists/repository-checklist.md`)
 
-- [ ] Repository created in the factory organization (B1).
+- [ ] Repository created in the factory account (B1).
 - [ ] Repository name, Project ID and Project Code recorded.
 - [ ] ID-SYNC installed before the initial commit (B2).
 - [ ] Initial commit made by ID-SYNC with CODEOWNERS present (B3).
@@ -755,7 +756,7 @@ During bootstrap, `factory/config-integrity` cannot yet run as a required check,
 
 ## 11.1 Identities
 
-The factory identities are organization-level GitHub Apps. Onboarding **installs** them on the project repository; it does not create new ones.
+The factory identities are GitHub Apps owned by the factory account. Onboarding **installs** them on the project repository; it does not create new ones.
 
 | Identity | Used by | Installed at | Permission boundary (LAB-07 §07.2.5) |
 |---|---|---|---|

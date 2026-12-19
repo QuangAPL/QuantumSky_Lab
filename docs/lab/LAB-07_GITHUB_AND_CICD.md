@@ -91,13 +91,21 @@ The controls in this specification assume the following platform conditions. A p
 
 | ID | Prerequisite | Reason |
 |---|---|---|
-| PR-01 | Project repositories are owned by a GitHub **organization**, not a personal account | Rulesets with identity-specific restrictions, GitHub App installations per repository, and CODEOWNERS teams are administered at organization level |
-| PR-02 | Plan supports rulesets, required status checks, CODEOWNERS enforcement, and environment required reviewers for the repository's visibility (public repositories, or private repositories on GitHub Team or higher) | These features are unavailable for private repositories on free plans |
+| PR-01 | Project repositories are owned by a GitHub account controlled by the Human Owner: a **personal account** (default) or an organization (ADR-0001) | GitHub Apps can be installed per repository on either account type, and CODEOWNERS names the Human Owner directly, so no organization teams are required |
+| PR-02 | Plan supports rulesets, required status checks, and CODEOWNERS enforcement for the repository's visibility. Default: **public repository on GitHub Free**. A private repository requires a paid plan; where its plan does not provide environment required reviewers, the compensating release control below applies | On Free, Pro, and Team plans, rulesets and protected branches for private repositories require a paid plan, and environment required reviewers are available only for public repositories |
 | PR-03 | ID-DEV, ID-QA, and ID-SYNC are implemented as **GitHub Apps** | Apps receive short-lived installation tokens, explicit fine-grained permissions (including the separate `workflows` permission), verified bot commits, and can be named as ruleset bypass actors and expected check sources |
 | PR-04 | GitHub Actions is the only CI system that produces required checks | Required checks are pinned to the GitHub Actions app as the expected source (07.6.3) |
 | PR-05 | Secret scanning with push protection, and dependency alerts, are available | Required by 07.8 |
 
-Where the organization's plan does not provide audit-log streaming, audit events are exported on a schedule (07.10.4).
+Where the account's plan does not provide audit-log streaming, audit events are exported on a schedule (07.10.4).
+
+**Account model (ADR-0001).** The factory repository and non-confidential project repositories (including the pilot) are public repositories under the Human Owner's personal account on GitHub Free. The following conditions apply:
+
+1. A public repository must never contain secrets, credentials, client data, or client source code. Secret scanning with push protection is enabled (PR-05).
+2. GitHub Actions requires approval before running workflows for pull requests from all outside contributors and forks. Workflows triggered by forks receive no secrets, and `pull_request_target` must not check out or execute code from the fork.
+3. A repository holding client code or data is private and is placed on a paid plan before onboarding (PR-02).
+4. **Compensating release control.** Where a private repository's plan does not provide environment required reviewers, production deployment runs only from a release tag protected by R-TAG, which only ID-HUMAN, or the release workflow ID-HUMAN starts, may create; the deployment workflow refuses any other ref. Creating the tag is the Human Owner's release approval (AP-8).
+5. GH-00 must confirm that, on the chosen account type, repository rulesets accept the factory GitHub Apps as bypass actors (R-EVID, R-SRC) and as expected check sources. If they do not, the repositories are transferred to a free organization owned by the Human Owner; no specification control is weakened to fit the account.
 
 ### 07.1.7 Gate Decision and GitHub Check Conclusion
 
@@ -1587,7 +1595,7 @@ The implementation may be divided into incremental releases, but mandatory contr
 
 | ID | Implementation Package | Expected Outcome |
 |---|---|---|
-| GH-00 | Platform Prerequisites | PR-01 to PR-05 confirmed for the factory organization |
+| GH-00 | Platform Prerequisites | PR-01 to PR-05 and the account-model conditions (07.1.6) confirmed for the factory account |
 | GH-01 | GitHub Identity Setup | ID-DEV, ID-QA, ID-SYNC (GitHub Apps) and ID-HUMAN configured with 07.2.5 permissions |
 | GH-02 | Repository Protection | R-MAIN, R-SRC, R-EVID, R-TAG operational |
 | GH-03 | CODEOWNERS & Templates | Governed paths and PR/issue templates configured |

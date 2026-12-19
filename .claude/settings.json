@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./.local/**)",
+      "Bash(git push origin main)",
+      "Bash(git push --force:*)"
+    ]
+  }
+}

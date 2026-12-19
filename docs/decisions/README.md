@@ -1,0 +1,7 @@
+# Architecture Decisions
+
+Decisions about the factory itself, recorded as ADRs (`ADR-NNNN_Title.md`). An accepted ADR that changes a LAB document is applied to that document in the same pull request.
+
+| ADR | Title | Status |
+|---|---|---|
+| [ADR-0001](ADR-0001_GitHub_Account_Model.md) | GitHub account model: personal account, public repositories, GitHub Free | Accepted |

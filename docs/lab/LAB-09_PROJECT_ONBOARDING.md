@@ -267,7 +267,7 @@ A project is qualified for onboarding when:
 6. Required stakeholders are available.
 7. The project can adopt the mandatory factory baseline.
 8. Required onboarding resources and environments are available.
-9. The project repository can be created in the factory's GitHub organization on a plan that satisfies LAB-07 PR-01–PR-05.
+9. The project repository can be created in the factory's GitHub account with a visibility and plan that satisfies LAB-07 PR-01–PR-05.
 
 ### 09.3.5 Qualification Outcomes
 
@@ -459,7 +459,7 @@ A new repository has no protected `main`, no `factory.lock`, and no gatekeeper w
 
 | Step | Action | Performed by |
 |---|---|---|
-| B1 | Create the empty repository in the factory organization (PR-01) | ID-HUMAN |
+| B1 | Create the empty repository in the factory account (PR-01) | ID-HUMAN |
 | B2 | Install ID-SYNC on the repository | ID-HUMAN |
 | B3 | `factory-sync bootstrap` pushes the initial commit to `main`: project template, `.gitignore`, and `CODEOWNERS` assigning `*` to the Human Owner | ID-SYNC (repository not yet protected) |
 | B4 | Apply rulesets R-MAIN (pull request, code-owner review, no force push or deletion, **without** required status checks yet), R-SRC, R-TAG from the FCP ruleset definitions | ID-HUMAN |
@@ -711,7 +711,7 @@ Every project must configure the approved identity model:
 | ID-SYNC | Factory configuration distribution | FCP bootstrap, adoption and upgrade pull requests |
 | ID-HUMAN | Human Owner | Human approvals and governance |
 
-The factory identities are organization-level GitHub Apps. Onboarding **installs** the existing factory Apps on the project repository; it does not create new identities. App permissions follow LAB-07 §07.2.5.
+The factory identities are GitHub Apps owned by the factory account. Onboarding **installs** the existing factory Apps on the project repository; it does not create new identities. App permissions follow LAB-07 §07.2.5.
 
 Project onboarding must not introduce alternative identities that weaken the approved separation of duties.
 

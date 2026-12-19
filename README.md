@@ -103,7 +103,7 @@ QuantumSky_Lab/
 └── .local/                 Local runtime data, not committed
 ```
 
-Folders other than `docs/` are created as the corresponding work packages are implemented.
+Each folder has a README describing its purpose; its contents are built as the corresponding roadmap step is implemented. `.github/` is added with the first CI workflow.
 
 ## 8. Factory vs. Project Separation
 
@@ -143,6 +143,8 @@ The factory specification set is in [`docs/lab/`](docs/lab/README.md):
 | LAB-07 | GitHub and CI/CD |
 | LAB-08 | Factory Validation |
 | LAB-09 | Project Onboarding (with the Project Onboarding Kit specification) |
+
+Decisions about the factory itself are recorded in [`docs/decisions/`](docs/decisions/README.md). Repositories are public under a personal GitHub account on GitHub Free; client repositories are private on a paid plan ([ADR-0001](docs/decisions/ADR-0001_GitHub_Account_Model.md)).
 
 ## 11. Development Roadmap
 
