@@ -4,7 +4,7 @@ description: "Record a change to the FCP or a project's configuration (LAB-06 \u
 ---
 # SK-16 – config-change
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/config-change.md`
 

@@ -11,7 +11,7 @@ paths:
 | Scope | Documentation under docs/ |
 | Governing source | LAB-04 §04.8; LAB-05 QG-10; LAB-02 §6 |
 | Enforcement | A; A+: HK-03 (approved documents); B: CODEOWNERS |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Every specification, design, plan, report, and release record carries its EP-ID, and TASK-ID where applicable.

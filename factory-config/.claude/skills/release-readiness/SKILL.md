@@ -4,7 +4,7 @@ description: "Prepare release readiness, staging record, and controlled release 
 ---
 # SK-14 – release-readiness
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/release-plan.md`
 

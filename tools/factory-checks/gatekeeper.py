@@ -40,6 +40,8 @@ def main(argv=None):
     ap.add_argument("--ci-results")
     ap.add_argument("--security-results")
     ap.add_argument("--policy")
+    ap.add_argument("--job-result", action="append", default=[], metavar="JOB=CONCLUSION",
+                    help="conclusion of an untrusted job as recorded by the CI platform, e.g. ci-run=success")
     ap.add_argument("--json")
     ap.add_argument("--summary")
     a = ap.parse_args(argv)
@@ -58,7 +60,8 @@ def main(argv=None):
         pr = load_json_file(a.pr, "PR context") if a.pr else None
         ctx = checks.Context(repo, base, head, pr=pr, factory=os.path.realpath(a.factory),
                              evidence_ref=a.evidence_ref, ci_results=a.ci_results,
-                             security_results=a.security_results, policy=policy)
+                             security_results=a.security_results, policy=policy,
+                             job_results=dict(j.split("=", 1) for j in a.job_result if "=" in j))
         for n in names:
             results.append(checks.run(n, ctx))
     except (InputError, OSError, ValueError) as exc:

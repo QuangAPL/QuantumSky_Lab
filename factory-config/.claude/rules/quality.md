@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-05 §05.2 (7, 7.1); D1; D2 |
 | Enforcement | A; B: factory/self-test, factory/ci, factory/qa-decision, factory/security, factory/model-validation |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Record assessment outcomes as PASS, PASS WITH OBSERVATIONS, FAIL, or INCONCLUSIVE; NOT APPLICABLE only with a documented justification.

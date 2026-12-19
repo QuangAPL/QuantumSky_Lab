@@ -4,7 +4,7 @@ description: "Design and run integration, regression, negative, and API contract
 ---
 # SK-09 – test-design-execution
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 ## Invocation Conditions
 - A pull request has a valid Self-Test Report and needs Test Engineer verification.

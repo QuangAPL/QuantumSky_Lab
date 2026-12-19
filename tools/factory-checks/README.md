@@ -28,4 +28,6 @@ Inputs from untrusted jobs (`run_ci_jobs.py` output, scan results) are data: the
  "task": {"id": "TASK-0001", "ep_id": "EP-X-0001", "state": "READY"}}
 ```
 
+Supporting tools: `pr_context.py` builds `pr.json` from the GitHub event and API (PR body lines `EP: #n` and `Task: #m`; EP authorization = last actor who applied `ep-authorized`); `run_ci_jobs.py` and `scan_security.py` run in untrusted jobs and produce data; the gatekeeper also requires the platform-recorded job conclusion (`--job-result ci-run=success`) so that a forged results file cannot pass.
+
 Identities and the Human Owner login are in `policy.json`. Tests: `python3 -m unittest discover -s tests/tools` (35 scenarios, covering CIT-01–CIT-09, CIT-11, CIT-16 and QA evidence rules).

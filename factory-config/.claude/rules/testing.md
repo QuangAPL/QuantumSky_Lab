@@ -11,7 +11,7 @@ paths:
 | Scope | Tests under tests/ |
 | Governing source | LAB-05 QG-04; LAB-03 §03.3 3.4–3.5 |
 | Enforcement | A; B: factory/ci |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Developers write unit tests under `tests/unit/`. The Test Engineer owns integration, regression, negative, and API contract tests elsewhere under `tests/`.

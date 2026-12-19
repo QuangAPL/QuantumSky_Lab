@@ -4,7 +4,7 @@ description: "Write the mandatory Self-Test Report (A-04) for a task. Used by: D
 ---
 # SK-07 – self-test-report
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/self-test-report.md`
 

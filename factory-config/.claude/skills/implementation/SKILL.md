@@ -4,7 +4,7 @@ description: "Implement one approved task within scope (S4, QG-03). Used by: Dev
 ---
 # SK-06 – implementation
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 ## Invocation Conditions
 - A TASK_ASSIGNMENT for an approved task has been accepted.

@@ -1,6 +1,8 @@
 <!-- Title: [<EP-ID>][<TASK-ID>] <summary>  (A-03) -->
 
 ## References
+EP: #<EP issue number>
+Task: #<task issue number>
 - EP-ID:
 - TASK-ID:
 - Approved specification (AP-1): <!-- link to docs/specs/... at an approved revision -->

@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-01; LAB-02 §1.3 (domain authority); LAB-03 §03.7 11 |
 | Enforcement | A (this rule); B and C through LAB-07 required checks and Human Owner approvals |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Treat docs/lab (LAB-01 … LAB-09) as the authority for how the factory works. Within a project, the approved Project Charter, specifications, and architecture are the authority for what is built.

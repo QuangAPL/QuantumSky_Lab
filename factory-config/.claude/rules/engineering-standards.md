@@ -11,7 +11,7 @@ paths:
 | Scope | Source code under src/ |
 | Governing source | LAB-02 Gate 02; LAB-05 QG-03, QG-04, QG-06 |
 | Enforcement | A (this rule); A+: HK-04; B: factory/ci (lint, type check, tests), factory/security |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Implement only what the approved specification and architecture describe. Record deviations as a CLARIFICATION_REQUEST, not as code.

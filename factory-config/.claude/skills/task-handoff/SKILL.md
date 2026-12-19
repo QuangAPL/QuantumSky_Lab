@@ -4,7 +4,7 @@ description: "Create, acknowledge, and record LAB-03 handoff envelopes. Used by:
 ---
 # SK-02 – task-handoff
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/handoff.yaml`
 

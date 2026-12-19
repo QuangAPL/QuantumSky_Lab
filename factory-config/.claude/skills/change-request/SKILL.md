@@ -4,7 +4,7 @@ description: "Record a change to approved scope, specifications, or architecture
 ---
 # SK-04 – change-request
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/change-request.md`
 

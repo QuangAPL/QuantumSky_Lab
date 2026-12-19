@@ -27,12 +27,15 @@ SECTIONS = ("SIZE", "CLEANUP", "HAPPY PATH", "EDGE CASES")
 
 class Context:
     def __init__(self, repo, base, head, pr=None, factory=None, evidence_ref="factory/evidence",
-                 ci_results=None, security_results=None, policy=None):
+                 ci_results=None, security_results=None, policy=None, job_results=None):
         self.repo, self.base, self.head = repo, base, head
         self.pr = pr or {}
         self.factory, self.evidence_ref = factory, evidence_ref
         self.ci_results, self.security_results = ci_results, security_results
         self.policy = policy or {}
+        # Conclusions of the untrusted jobs as recorded by the CI platform (e.g. needs.ci-run.result).
+        # PR code can rewrite a results file, but not the job conclusion the runner records.
+        self.job_results = job_results or {}
 
     def ids(self):
         """EP-ID and TASK-ID from the PR context, else from the title."""
@@ -221,6 +224,8 @@ def ci(ctx):
     if not isinstance(cfg, dict) or not isinstance(cfg.get("required"), list) or not cfg["required"]:
         r.miss(".factory/ci.yaml on the base branch declares no required jobs")
         return r
+    if "ci-run" in ctx.job_results and ctx.job_results["ci-run"] != "success":
+        r.error("the CI job concluded %r on the CI platform" % ctx.job_results["ci-run"])
     try:
         res = load_json_file(ctx.ci_results, "CI results")
     except InputError as exc:
@@ -255,6 +260,8 @@ def security(ctx):
     r = Result("factory/security", ctx.head, ["QG06-C01", "QG06-C02", "QG06-C03", "QG06-C04"])
     relevant, hits, by_label, app = _applicable(ctx, "security_relevant_paths", "security-review-required")
     block_sev = [s.lower() for s in app.get("image_block_severities", ["critical", "high"])]
+    if "security-scan" in ctx.job_results and ctx.job_results["security-scan"] != "success":
+        r.error("the security scan job concluded %r on the CI platform" % ctx.job_results["security-scan"])
     try:
         res = load_json_file(ctx.security_results, "security scan results")
     except InputError as exc:
@@ -477,6 +484,12 @@ def config_integrity(ctx):
         elif path not in (GENERATED_SETTINGS, LOCK_PATH, ".claude/CLAUDE.factory.md") and \
                 not path.startswith(".claude/skills/"):
             r.error("unexpected file in .claude/: %s" % path)
+
+    # Workflows: only FCP workflows may produce factory/* checks (all share the GitHub Actions source)
+    for path in sorted(tree):
+        if path.startswith(".github/workflows/") and path not in expected:
+            if "factory/" in (show(ctx.repo, ctx.head, path, required=False) or ""):
+                r.error("non-factory workflow %s mentions a factory/* check name" % path)
 
     # Generated settings
     ptext = show(ctx.repo, ctx.head, ".factory/project-settings.json", required=False)

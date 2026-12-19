@@ -27,6 +27,7 @@ INSTALL_MAP = (
     ("factory-config/github/PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE.md"),
     ("factory-config/github/ISSUE_TEMPLATE/", ".github/ISSUE_TEMPLATE/"),
     ("factory-config/github/labels.yml", ".github/labels.yml"),
+    ("factory-config/github/workflows/", ".github/workflows/"),
 )
 SETTINGS_BASELINE = "factory-config/.claude/settings.json"
 CODEOWNERS_TEMPLATE = "factory-config/github/CODEOWNERS"

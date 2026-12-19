@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-04 §04.2–§04.4, §04.7; LAB-03 §03.7 |
 | Enforcement | A; B: factory/pr-hygiene (approved specification linked); C: AP-1 |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Work progresses S0 → S1 → S2 → S3 → S4 → S5 → S6 → S6B → S7 → S8A → S8B → S9. A stage starts only when its entry conditions are met.

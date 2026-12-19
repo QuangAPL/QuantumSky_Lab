@@ -4,7 +4,7 @@ description: "Perform the independent QA assessment and record the verdict (S6, 
 ---
 # SK-10 – qa-assessment
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/qa-verdict.json`
 

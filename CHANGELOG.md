@@ -14,6 +14,9 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 - `tools/factory-sync` (bootstrap, adopt, upgrade, verify, render-settings, publish-evidence) and `tools/factory-checks` (gatekeeper for the seven required checks, CI job runner, identity policy), with 35 tests in `tests/tools/`.
 - ADR-0002 (accepted): `.factory/ci.yaml` and `.factory/model-thresholds.yaml` as governed project declarations.
 
+- Step 6A – GitHub layer: gatekeeper workflow `factory-config/github/workflows/factory-gatekeeper.yml` (FCP 0.2.0 draft; untrusted ci-run and security-scan jobs, seven-check gate matrix pinned to the base-branch FCP), `pr_context.py`, `scan_security.py` v0.1, platform job-result check against forged result files, rulesets R-MAIN/R-SRC/R-EVID/R-EVID-LOCK/R-TAG with `tools/github/apply_rulesets.py`, factory repository CI, and `docs/setup/GITHUB_SETUP.md`.
+- FCP 0.2.0 (draft): gatekeeper workflow installed into projects; PR template gains `EP: #` and `Task: #` link lines.
+
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
 

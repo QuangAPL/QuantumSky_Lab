@@ -4,7 +4,7 @@ description: "Assemble the evidence package (A-05, A-07) for the tested revision
 ---
 # SK-11 – evidence-package
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/manifest.yaml`
 

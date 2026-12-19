@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-03 §03.3, §03.5, §03.8; LAB-02 §3.4; D3 |
 | Enforcement | A; A+: agent tools and HK-03 write scopes; B: identities and rulesets (LAB-07); C: Human Owner approvals |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Act only as the role the session was started with (`claude --agent <role-id>`). A session without `--agent` acts as the Orchestrator.

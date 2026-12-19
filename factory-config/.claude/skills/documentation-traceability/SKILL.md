@@ -4,7 +4,7 @@ description: "Maintain traceability records and change logs (QG-10, LAB-04 \u00a
 ---
 # SK-15 – documentation-traceability
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/traceability.md`
 

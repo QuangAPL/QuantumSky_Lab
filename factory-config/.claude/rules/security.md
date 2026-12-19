@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-02 Gate 05; LAB-05 QG-06; LAB-06 §06.6.5, §06.8.1 |
 | Enforcement | A; A+: deny rules, HK-02, MS-01/MS-02; B: secret scanning, factory/security |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - Never read, print, copy, or commit secrets, credentials, tokens, private keys, or `.env` files. Use `.env.example` for documentation.

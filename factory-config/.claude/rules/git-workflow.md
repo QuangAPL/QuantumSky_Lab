@@ -7,7 +7,7 @@
 | Scope | All sessions |
 | Governing source | LAB-05 QG-03, QG-07; LAB-06 §06.13.1–§06.13.3 |
 | Enforcement | A; A+: deny rules, HK-02; B: factory/pr-hygiene, ruleset on main |
-| Version | FCP 0.1.0 |
+| Version | FCP 0.2.0 |
 
 ## Mandatory Requirements
 - One task per branch. Branch name: `ep-NNNN/task-NNNN-<slug>` (A-01).

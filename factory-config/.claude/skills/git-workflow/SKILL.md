@@ -4,7 +4,7 @@ description: "Create branches, commits, and pull requests that satisfy A-01 to A
 ---
 # SK-08 – git-workflow
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 ## Invocation Conditions
 - Starting a task branch, committing, or opening a pull request.

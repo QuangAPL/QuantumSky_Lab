@@ -1,4 +1,4 @@
-# QuantumSky_Lab FCP 0.1.0 – CODEOWNERS (LAB-07 §07.4.5, LAB-06 H-02/H-04)
+# QuantumSky_Lab FCP 0.2.0 – CODEOWNERS (LAB-07 §07.4.5, LAB-06 H-02/H-04)
 # All paths, including governed paths and .factory/applicability.yaml, are owned
 # by the Human Owner so that the required approval is the Human Owner's.
 * @QuangAPL

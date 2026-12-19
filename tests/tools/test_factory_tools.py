@@ -22,6 +22,21 @@ from fcheck import checks  # noqa: E402
 from fcheck.common import load_policy  # noqa: E402
 
 POLICY = load_policy()
+
+
+def latest_released_fcp():
+    """Newest factory commit whose FCP is released (tests must not depend on a draft FCP)."""
+    out = subprocess.run(["git", "-C", ROOT, "log", "--format=%H", "--", "factory-config/fcp.json"],
+                         capture_output=True, text=True).stdout.split()
+    for sha in out:
+        meta = json.loads(subprocess.run(["git", "-C", ROOT, "show", sha + ":factory-config/fcp.json"],
+                                         capture_output=True, text=True).stdout)
+        if str(meta.get("status", "")).startswith("released"):
+            return sha, meta["version"]
+    raise RuntimeError("no released FCP in history")
+
+
+FCP_COMMIT, FCP_VERSION = latest_released_fcp()
 EP, TASK = "EP-DEMO-0001", "TASK-0001"
 BRANCH = "ep-0001/task-0001-subtract"
 SPEC = "docs/specs/EP-DEMO-0001/calculator.md"
@@ -63,9 +78,9 @@ class Project:
               "jobs:\n  - name: unit\n    command: python3 -m unittest discover -s tests/unit\nrequired: [unit]\n")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-q", "-m", "chore: bootstrap\n\nAgent-Role: human\nEP-ID: EP-ONBOARD\nTask-ID: TASK-0000")
-        sh(ROOT, sys.executable, SYNC, "adopt", self.dir, "--commit")
+        sh(ROOT, sys.executable, SYNC, "adopt", self.dir, "--fcp", FCP_COMMIT, "--commit")
         git(self.dir, "switch", "-q", "main")
-        git(self.dir, "merge", "-q", "--ff-only", "factory/fcp-0.1.0")
+        git(self.dir, "merge", "-q", "--ff-only", "factory/fcp-" + FCP_VERSION)
         write(os.path.join(self.dir, SPEC), "---\nstatus: approved\nep_id: EP-DEMO-0001\n---\n# Calculator\n\nFR-1 subtract.\n")
         write(os.path.join(self.dir, "src/calculator.py"), "def add(a, b):\n    return a + b\n")
         git(self.dir, "add", "-A")
@@ -172,6 +187,18 @@ class FactoryToolsTest(unittest.TestCase):
         p = sh(ROOT, sys.executable, SYNC, "verify", self.p.dir, check=False)
         self.assertEqual(p.returncode, 0, p.stdout)
 
+    def test_sync_refuses_unreleased_fcp(self):
+        other = os.path.join(self.tmp, "other")
+        sh(ROOT, sys.executable, SYNC, "bootstrap", other, "--name", "Other")
+        draft = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%H", "--", "factory-config/fcp.json"],
+                               capture_output=True, text=True).stdout.strip()
+        meta = json.loads(git(ROOT, "show", draft + ":factory-config/fcp.json"))
+        if str(meta.get("status", "")).startswith("released"):
+            self.skipTest("newest FCP commit is released")
+        p = sh(ROOT, sys.executable, SYNC, "adopt", other, "--fcp", draft, check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("not a released version", p.stderr)
+
     def test_sync_adopt_twice_refused(self):
         p = sh(ROOT, sys.executable, SYNC, "adopt", self.p.dir, check=False)
         self.assertNotEqual(p.returncode, 0)
@@ -256,6 +283,12 @@ class FactoryToolsTest(unittest.TestCase):
         git(self.p.dir, "commit", "-q", "-m", "test: failing\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         self.assertBlocked(self.run_check("factory/ci", self.p.ctx(ci_results=self.p.ci_results())), "concluded 'failure'")
+
+    def test_ci_platform_job_result_beats_forged_results_file(self):
+        self.p.task()
+        ctx = self.p.ctx(ci_results=self.p.ci_results())
+        ctx.job_results = {"ci-run": "failure"}
+        self.assertBlocked(self.run_check("factory/ci", ctx), "concluded 'failure' on the CI platform")
 
     def test_ci_results_missing_or_for_other_sha(self):
         self.p.task()

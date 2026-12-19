@@ -4,7 +4,7 @@ description: "Review security-relevant changes, scans, container images, and SBO
 ---
 # SK-13 – security-review
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/security-review.json`
 

@@ -1,6 +1,6 @@
 # Factory Configuration Package (FCP) — Source
 
-Source of the FCP defined in LAB-06. `tools/factory-sync` installs it into project repositories and pins it in each project's `.claude/factory.lock` (D4). Current version: **0.1.0, released 19 December 2026** for factory-internal use (configuration tests and the pilot), validated with Claude Code 2.1.353 — see `fcp.json`, `docs/validation/CT-FCP-0.1.0.md`, and `docs/validation/SEC-FCP-0.1.0.md`. Client repositories wait for the LAB-07 controls.
+Source of the FCP defined in LAB-06. `tools/factory-sync` installs it into project repositories and pins it in each project's `.claude/factory.lock` (D4). Released: **FCP 0.1.0** (19 December 2026, factory-internal use; validated with Claude Code 2.1.353 — `docs/validation/CT-FCP-0.1.0.md`, `SEC-FCP-0.1.0.md`). In progress: **FCP 0.2.0 (draft)**, which adds the gatekeeper workflow and the EP/Task link lines in the PR template. `factory-sync` installs only released versions, read from the commit that released them.
 
 ```text
 factory-config/
@@ -14,7 +14,7 @@ factory-config/
 │   ├── hooks/                   HK-01 … HK-06 + factory_common.py (§06.6.6)
 │   └── profiles/                development / review / release / ci (§06.6.7)
 ├── managed/managed-settings.json   MS-01 … MS-03 for factory machines and CI runners (§06.6.2)
-└── github/                      CODEOWNERS, PR template, issue forms, state labels (LAB-07, H-04, H-08)
+└── github/                      PR template, issue forms, state labels, workflows/ (gatekeeper); CODEOWNERS template
 ```
 
 ## Hooks

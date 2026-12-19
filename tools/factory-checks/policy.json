@@ -1,9 +1,22 @@
 {
-  "comment": "Factory identity policy read by the gatekeeper and factory-sync (LAB-07 07.3). Names are the GitHub App bot accounts; email suffixes are filled in when the Apps exist (roadmap step 6).",
+  "comment": "Factory identity policy read by the gatekeeper, factory-sync and tools/github (LAB-07 07.3). Fill name, email_suffix and app_id when the GitHub Apps exist (docs/setup/GITHUB_SETUP.md).",
   "human_owner": "QuangAPL",
-  "dev_identity": {"name": "labfactory-dev[bot]", "email_suffix": ""},
-  "qa_identity": {"name": "labfactory-qa[bot]", "email_suffix": ""},
-  "sync_identity": {"name": "labfactory-sync[bot]", "email_suffix": ""},
+  "dev_identity": {
+    "name": "labfactory-dev[bot]",
+    "email_suffix": "",
+    "app_id": null
+  },
+  "qa_identity": {
+    "name": "labfactory-qa[bot]",
+    "email_suffix": "",
+    "app_id": null
+  },
+  "sync_identity": {
+    "name": "labfactory-sync[bot]",
+    "email_suffix": "",
+    "app_id": null
+  },
   "sync_login": "labfactory-sync[bot]",
-  "source_repository": "QuangAPL/QuantumSky_Lab"
+  "source_repository": "QuangAPL/QuantumSky_Lab",
+  "github_actions_integration_id": 15368
 }

@@ -4,7 +4,7 @@ description: "Validate an AI model or decision-logic change against approved thr
 ---
 # SK-12 – model-validation
 
-Owner: Human Owner. Version: FCP 0.1.0. This skill carries no authority and grants no permissions.
+Owner: Human Owner. Version: FCP 0.2.0. This skill carries no authority and grants no permissions.
 
 Templates: `templates/model-validation.yaml`
 
