@@ -6,3 +6,16 @@
 *.tmp
 *.swp
 *~
+
+# Local runtime data and secrets (never committed)
+.local/
+.env
+.env.*
+!.env.example
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/logs/
+
+# QA working output (published to the factory/evidence branch, never committed here)
+.evidence-out/
