@@ -5,6 +5,7 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 ## [Unreleased]
 
 ### Added
+- FCP 0.1.0 (draft) in `factory-config/`: `CLAUDE.factory.md`; rules R-01 … R-09; agents AG-01 … AG-09; skills SK-01 … SK-16 with output templates; hooks HK-01 … HK-06 (fail closed); profiles development / review / release / ci; managed settings; GitHub templates (CODEOWNERS, PR template, issue forms, state labels). Model policy: all agents `model: inherit`. Not released until CT-01 … CT-20 pass (LAB-06 §06.9.6).
 - ADR-0001: GitHub account model (personal account, public repositories, GitHub Free).
 - Repository skeleton: `docs/decisions`, `docs/validation`, `factory-config`, `onboarding-kit`, `tools/factory-sync`, `tools/factory-checks`, `tests/config`, `tests/validation`.
 

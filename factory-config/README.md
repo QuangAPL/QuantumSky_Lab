@@ -1,21 +1,47 @@
 # Factory Configuration Package (FCP) — Source
 
-Source of the FCP defined in LAB-06 and distributed to project repositories by `tools/factory-sync` (pinned in each project by `factory.lock`).
-
-Planned layout (built in roadmap step 3, FCP v0.1):
+Source of the FCP defined in LAB-06. `tools/factory-sync` installs it into project repositories and pins it in each project's `.claude/factory.lock` (D4). Current version: **0.1.0 (draft)** — see `fcp.json`. It is released for factory use only after CT-01 … CT-20 pass and the Human Owner approves (LAB-06 §06.9.6).
 
 ```text
 factory-config/
-├── CLAUDE.factory.md          Factory section imported by each project's CLAUDE.md
+├── fcp.json                     Version, compatibility, inventory, install map
+├── CLAUDE.factory.md            Factory instructions, imported by each project's CLAUDE.md
 ├── .claude/
-│   ├── settings.json          Baseline shared settings (LAB-06 06.6.4)
-│   ├── rules/                 R-01 … R-09
-│   ├── agents/                AG-01 … AG-09
-│   ├── skills/                SK-01 … SK-16
-│   ├── hooks/                 HK scripts
-│   └── profiles/              development / review / release / ci
-├── managed/managed-settings.json
-└── github/                    Templates for LAB-07 (PR template, CODEOWNERS, issue forms)
+│   ├── settings.json            Baseline shared settings (LAB-06 §06.6.4)
+│   ├── rules/                   R-01 … R-09 (§06.3)
+│   ├── agents/                  AG-01 … AG-09 (§06.4)
+│   ├── skills/                  SK-01 … SK-16 with templates (§06.5)
+│   ├── hooks/                   HK-01 … HK-06 + factory_common.py (§06.6.6)
+│   └── profiles/                development / review / release / ci (§06.6.7)
+├── managed/managed-settings.json   MS-01 … MS-03 for factory machines and CI runners (§06.6.2)
+└── github/                      CODEOWNERS, PR template, issue forms, state labels (LAB-07, H-04, H-08)
 ```
 
-Nothing in this folder configures work on the factory repository itself; that is the root `CLAUDE.md` and `.claude/`.
+## Hooks
+
+| ID | Script | Event | Role |
+|---|---|---|---|
+| HK-01 | `session_guard.py` | SessionStart | Audit; protected-branch warning; review-session candidate-SHA check |
+| HK-02 | `guard_bash.py` | PreToolUse Bash | Blocks force push, protected pushes, merges/reviews/releases, identity changes, secret reads, download-to-shell; review roles: no mutating Git, no installs, writes only to `.evidence-out/` |
+| HK-03 | `guard_paths.py` | PreToolUse Edit/Write/NotebookEdit | Write-scope matrix by role; governed paths; approved documents |
+| HK-04 | `post_edit_check.py` | PostToolUse Edit/Write | Ruff format and lint feedback (Python) |
+| HK-05 | `deliverable_check.py` | SubagentStop | Self-Test Report (developer) / evidence (independent-qa) completeness |
+| HK-06 | `audit_event.py` | ConfigChange, SessionEnd | JSON-lines audit log |
+
+Hooks use the Python 3 standard library only, have no network access, and fail closed: malformed input, an unknown `agent_type`, a missing library, or an internal error blocks the call (exit code 2), in addition to `onFailure: "block"`.
+
+**Review sessions (D5).** Start Independent QA or Security Review in a fresh clone detached at the candidate SHA, and provide that SHA:
+
+```bash
+git clone <repo> qa-<sha> && cd qa-<sha> && git checkout --detach <SHA>
+FACTORY_CANDIDATE_SHA=<SHA> claude --agent independent-qa --settings .claude/profiles/review.json
+```
+
+HK-01 records the review context; HK-02 and HK-03 deny every tool call if the context is not VALID (CT-12).
+
+## Known limits of FCP 0.1
+
+- HK-02 analyses command text. It is a strong first barrier, not a guarantee; LAB-07 identities, rulesets, and required checks are the backstop.
+- Agents spawned as built-in subagent types (for example `general-purpose`) have an unknown `agent_type`, so their Bash and write tools are denied. Delegate only to the nine factory agents.
+- HK-04 covers Python only.
+- Hook formats (`args`, `onFailure`) and settings keys follow LAB-06 and must be confirmed against the installed Claude Code version by CT-01 … CT-20.
