@@ -1,0 +1,9 @@
+{
+  "comment": "Factory identity policy read by the gatekeeper and factory-sync (LAB-07 07.3). Names are the GitHub App bot accounts; email suffixes are filled in when the Apps exist (roadmap step 6).",
+  "human_owner": "QuangAPL",
+  "dev_identity": {"name": "labfactory-dev[bot]", "email_suffix": ""},
+  "qa_identity": {"name": "labfactory-qa[bot]", "email_suffix": ""},
+  "sync_identity": {"name": "labfactory-sync[bot]", "email_suffix": ""},
+  "sync_login": "labfactory-sync[bot]",
+  "source_repository": "QuangAPL/QuantumSky_Lab"
+}

@@ -393,6 +393,8 @@ The initialized project repository must follow the LAB-06 project repository bas
 │   └── profiles/                     FCP
 ├── .factory/
 │   ├── applicability.yaml            project-owned, Human Owner governed
+│   ├── ci.yaml                       project-owned, Human Owner governed (LAB-07 §07.6.7)
+│   ├── model-thresholds.yaml         Human Owner approved, when QG-05M applies (LAB-07 §07.6.9)
 │   ├── project-settings.json         project-owned settings additions (09.6.7)
 │   └── size-exclusions               project-owned, Human Owner governed (LAB-07 §07.5.5)
 ├── .github/                          FCP workflows and templates + project CODEOWNERS
@@ -532,6 +534,8 @@ No project may silently receive a factory configuration update.
 | Factory runtime profiles | Factory | Controlled FCP update |
 | `.claude/factory.lock` | Project baseline | Updated only through approved FCP adoption or upgrade |
 | `.factory/applicability.yaml` | Human Owner governance | Controlled project change |
+| `.factory/ci.yaml` | Human Owner governance | Controlled project change; the gatekeeper reads it from the base branch |
+| `.factory/model-thresholds.yaml` | Human Owner approval | Controlled project change; records the approval reference (`approved_by`) |
 
 ### 09.6.5 Configuration Integrity
 

@@ -912,7 +912,7 @@ At minimum, it must support:
 - Relevant negative tests.
 - API contract tests for services that expose or consume APIs (LAB-05 QG04-C05).
 
-The exact commands are project-specific and must be declared in the project configuration.
+The exact commands are project-specific and must be declared in the project configuration: `.factory/ci.yaml` lists the jobs and the required jobs (ADR-0002). The gatekeeper reads the required-job list from the base branch, so a pull request cannot remove a job.
 
 All results must refer to the candidate head SHA.
 
@@ -948,7 +948,7 @@ The check must:
 2. Validate its schema and candidate SHA.
 3. Verify the required evaluation results.
 4. Compare reported metrics against approved thresholds.
-5. Verify that the thresholds are approved by the Human Owner.
+5. Verify that the thresholds are approved by the Human Owner. Thresholds are read from `.factory/model-thresholds.yaml` on the base branch, which records the approval reference (ADR-0002); thresholds in the report itself are ignored.
 6. Report OPEN only when all applicable conditions are satisfied.
 
 The check must not invent or infer acceptance thresholds.

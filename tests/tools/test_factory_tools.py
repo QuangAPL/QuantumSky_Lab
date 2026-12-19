@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Tests for tools/factory-sync and tools/factory-checks (LAB-07 07.6.14 CIT, 07.7.10, LAB-09 09.6).
+
+Run:  python3 -m unittest discover -s tests/tools -v
+Each test builds a throwaway project from the FCP in this factory repository.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SYNC = os.path.join(ROOT, "tools", "factory-sync", "factory_sync.py")
+GATE = os.path.join(ROOT, "tools", "factory-checks", "gatekeeper.py")
+RUN_CI = os.path.join(ROOT, "tools", "factory-checks", "run_ci_jobs.py")
+sys.path.insert(0, os.path.join(ROOT, "tools", "factory-checks"))
+from fcheck import checks  # noqa: E402
+from fcheck.common import load_policy  # noqa: E402
+
+POLICY = load_policy()
+EP, TASK = "EP-DEMO-0001", "TASK-0001"
+BRANCH = "ep-0001/task-0001-subtract"
+SPEC = "docs/specs/EP-DEMO-0001/calculator.md"
+
+
+def sh(cwd, *args, env=None, check=True):
+    p = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, env=dict(os.environ, **(env or {})))
+    if check and p.returncode != 0:
+        raise AssertionError("%s failed:\n%s\n%s" % (" ".join(args), p.stdout, p.stderr))
+    return p
+
+
+def git(cwd, *args, **kw):
+    return sh(cwd, "git", *args, **kw).stdout.strip()
+
+
+def jload(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+class Project:
+    """A project bootstrapped and adopted with factory-sync, with one approved spec on main."""
+
+    def __init__(self, tmp):
+        self.dir = os.path.join(tmp, "proj")
+        self.tmp = tmp
+        sh(ROOT, sys.executable, SYNC, "bootstrap", self.dir, "--name", "Demo")
+        git(self.dir, "config", "user.name", "Owner")
+        git(self.dir, "config", "user.email", "owner@example.invalid")
+        # CI jobs that work without third-party tools
+        write(os.path.join(self.dir, ".factory/ci.yaml"),
+              "jobs:\n  - name: unit\n    command: python3 -m unittest discover -s tests/unit\nrequired: [unit]\n")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", "chore: bootstrap\n\nAgent-Role: human\nEP-ID: EP-ONBOARD\nTask-ID: TASK-0000")
+        sh(ROOT, sys.executable, SYNC, "adopt", self.dir, "--commit")
+        git(self.dir, "switch", "-q", "main")
+        git(self.dir, "merge", "-q", "--ff-only", "factory/fcp-0.1.0")
+        write(os.path.join(self.dir, SPEC), "---\nstatus: approved\nep_id: EP-DEMO-0001\n---\n# Calculator\n\nFR-1 subtract.\n")
+        write(os.path.join(self.dir, "src/calculator.py"), "def add(a, b):\n    return a + b\n")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", "docs: approved spec\n\nAgent-Role: human\nEP-ID: EP-DEMO-0001\nTask-ID: TASK-0000")
+        self.base = git(self.dir, "rev-parse", "main")
+
+    def task(self, lines=1, report=True, trailers=True):
+        git(self.dir, "switch", "-q", "-c", BRANCH, "main")
+        code = "def add(a, b):\n    return a + b\n\n\ndef subtract(a, b):\n    return a - b\n" + "# filler\n" * (lines - 1)
+        write(os.path.join(self.dir, "src/calculator.py"), code)
+        write(os.path.join(self.dir, "tests/unit/test_calc.py"),
+              "import sys, os, unittest\nsys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))\n"
+              "from calculator import subtract\n\n\nclass T(unittest.TestCase):\n    def test_sub(self):\n"
+              "        self.assertEqual(subtract(5, 3), 2)\n")
+        trail = "\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK) if trailers else ""
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-q", "-m", "feat: subtract" + trail)
+        impl = git(self.dir, "rev-parse", "HEAD")
+        if report:
+            write(os.path.join(self.dir, "docs/selftest/%s/%s.md" % (EP, TASK)),
+                  "# Self-Test Report – %s / %s\nCommit: %s\n\n## SIZE\nChanged files: 2\n\n## CLEANUP\nnone, verified by git diff\n\n"
+                  "## HAPPY PATH\n```bash\npython3 -m unittest\n```\nObserved output: OK\n\n## EDGE CASES\n"
+                  "| Scenario | Command | Observed result |\n|---|---|---|\n| negative | `subtract(-1, 1)` | -2 |\n" % (EP, TASK, impl))
+            git(self.dir, "add", "-A")
+            git(self.dir, "commit", "-q", "-m", "docs: self-test report" + trail)
+        self.head = git(self.dir, "rev-parse", "HEAD")
+        return self.head
+
+    def pr(self, **over):
+        d = {"number": 1, "title": "[%s][%s] Add subtract" % (EP, TASK), "author": "labfactory-dev[bot]",
+             "base_ref": "main", "head_ref": BRANCH, "head_sha": self.head, "labels": [],
+             "body": "## References\n- Approved specification: %s\n\n## Scope\nAdd subtract.\n\n## Size\n\n"
+                     "## Self-Test Report\n- Path: `docs/selftest/%s/%s.md`\n" % (SPEC, EP, TASK),
+             "ep": {"id": EP, "authorized_label_actor": POLICY["human_owner"]},
+             "task": {"id": TASK, "ep_id": EP, "state": "IN_PROGRESS"}}
+        d.update(over)
+        return d
+
+    def ctx(self, pr=None, ci_results=None, security_results=None):
+        return checks.Context(self.dir, self.base, self.head, pr=pr if pr is not None else self.pr(),
+                              factory=ROOT, ci_results=ci_results, security_results=security_results,
+                              policy=POLICY)
+
+    def ci_results(self):
+        out = os.path.join(self.tmp, "ci.json")
+        cfg = os.path.join(self.tmp, "ci.yaml")
+        write(cfg, git(self.dir, "show", "main:.factory/ci.yaml") + "\n")
+        sh(ROOT, sys.executable, RUN_CI, "--repo", self.dir, "--ci-config", cfg, "--out", out, check=False)
+        return out
+
+    def security_results(self, **over):
+        d = {"head_sha": self.head, "secret_scan": {"conclusion": "success"},
+             "dependency_scan": {"conclusion": "success"}, "images": []}
+        d.update(over)
+        out = os.path.join(self.tmp, "sec.json")
+        write(out, json.dumps(d))
+        return out
+
+    def qa_package(self, outcome="PASS", decision="OPEN", sha=None, extra=None):
+        sha = sha or self.head
+        d = os.path.join(self.dir, ".evidence-out/evidence/%s/%s" % (EP, sha))
+        write(os.path.join(d, "manifest.yaml"),
+              "ep_id: %s\nfeature_id: FEAT-1\ncommit_sha: %s\nci_run: local\nqa_outcome: %s\ntest_cases:\n"
+              "  - {id: QA-001, description: subtract, result: PASS}\nreproduction_steps: artifacts/repro.md\n"
+              "screenshots_and_logs: [artifacts/run.log]\nenvironment: {os: test}\ntest_data: synthetic\n"
+              "known_limitations: []\nuntested_scenarios: []\n" % (EP, sha, outcome))
+        write(os.path.join(d, "qa-verdict.json"), json.dumps({
+            "ep_id": EP, "task_id": TASK, "commit_sha": sha, "outcome": outcome, "gate_decision": decision,
+            "evaluator_role": "independent-qa", "session_id": "s", "evaluated_at": "2026-12-19T00:00:00+07:00",
+            "ci_run": "local", "findings": [] if outcome != "FAIL" else [{"id": "F-1"}], "observations": []}))
+        write(os.path.join(d, "artifacts/repro.md"), "steps\n")
+        write(os.path.join(d, "artifacts/run.log"), "ok\n")
+        for name, text in (extra or {}).items():
+            write(os.path.join(d, name), text)
+        return d
+
+    def publish(self, check=True):
+        p = sh(ROOT, sys.executable, SYNC, "publish-evidence", self.dir, "--run-id", "local-1", check=check)
+        shutil.rmtree(os.path.join(self.dir, ".evidence-out"), ignore_errors=True)
+        return p
+
+
+class FactoryToolsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qts-tools-")
+        self.p = Project(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_check(self, name, ctx):
+        return checks.run(name, ctx)
+
+    def assertOpen(self, r):
+        self.assertEqual(r.decision, "OPEN", r.summary())
+
+    def assertBlocked(self, r, text=None):
+        self.assertEqual(r.decision, "BLOCKED", r.summary())
+        if text:
+            self.assertIn(text, r.summary())
+
+    # ------------------------------------------------------------ factory-sync
+    def test_sync_verify_open_after_adopt(self):
+        p = sh(ROOT, sys.executable, SYNC, "verify", self.p.dir, check=False)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_sync_adopt_twice_refused(self):
+        p = sh(ROOT, sys.executable, SYNC, "adopt", self.p.dir, check=False)
+        self.assertNotEqual(p.returncode, 0)
+
+    def test_sync_render_settings_with_project_allow(self):
+        ps = os.path.join(self.p.dir, ".factory/project-settings.json")
+        write(ps, json.dumps({"permissions": {"allow": ["Bash(make test)"]}}))
+        sh(ROOT, sys.executable, SYNC, "render-settings", self.p.dir)
+        s = jload(os.path.join(self.p.dir, ".claude/settings.json"))
+        self.assertIn("Bash(make test)", s["permissions"]["allow"])
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "chore: allow make test")
+        self.assertEqual(sh(ROOT, sys.executable, SYNC, "verify", self.p.dir, check=False).returncode, 0)
+
+    def test_sync_rejects_forbidden_project_settings(self):
+        ps = os.path.join(self.p.dir, ".factory/project-settings.json")
+        for bad in ({"permissions": {"allow": ["Bash(git push *)"]}}, {"permissions": {"allow": ["Bash(*)"]}},
+                    {"hooks": {}}, {"env": {"API_KEY": "x"}}, {"permissions": {"allow": ["Edit(/.claude/**)"]}}):
+            write(ps, json.dumps(bad))
+            p = sh(ROOT, sys.executable, SYNC, "render-settings", self.p.dir, check=False)
+            self.assertNotEqual(p.returncode, 0, bad)
+
+    # ------------------------------------------------------------ CIT-01: all OPEN
+    def test_cit01_valid_pr_all_checks_open(self):
+        self.p.task()
+        self.p.qa_package()
+        self.p.publish()
+        ctx = self.p.ctx(ci_results=self.p.ci_results(), security_results=self.p.security_results())
+        for name in checks.CHECKS:
+            self.assertOpen(self.run_check(name, ctx))
+
+    # ------------------------------------------------------------ pr-hygiene
+    def test_cit02_spec_not_approved(self):
+        self.p.task()
+        pr = self.p.pr(body=self.p.pr()["body"].replace(SPEC, "docs/specs/EP-DEMO-0001/draft.md"))
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)), "not on the base branch")
+
+    def test_pr_branch_title_trailers_ep_authorization(self):
+        self.p.task(trailers=False)
+        r = self.run_check("factory/pr-hygiene", self.p.ctx(pr=self.p.pr(
+            head_ref="feature/x", title="Add subtract",
+            ep={"id": EP, "authorized_label_actor": "labfactory-dev[bot]"},
+            task={"id": TASK, "ep_id": EP, "state": "INTAKE"})))
+        s = r.summary()
+        for t in ("INVALID branch", "INVALID title", "not by the Human Owner", "INVALID task state", "missing Agent-Role"):
+            self.assertIn(t, s)
+
+    def test_pr_size_rule(self):
+        self.p.task(lines=450)
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx()), "without a size justification")
+        pr = self.p.pr(body=self.p.pr()["body"].replace("## Size\n", "## Size\nGenerated table needed.\n"))
+        r = self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr))
+        self.assertOpen(r)
+        self.assertEqual(r.outcome, "PASS_WITH_OBSERVATIONS")
+
+    def test_pr_missing_context_blocked(self):
+        self.p.task()
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr={})))
+
+    # ------------------------------------------------------------ self-test
+    def test_cit03_missing_self_test_report(self):
+        self.p.task(report=False)
+        self.assertBlocked(self.run_check("factory/self-test", self.p.ctx()), "missing at the head SHA")
+
+    def test_self_test_commit_outside_pr(self):
+        self.p.task()
+        path = os.path.join(self.p.dir, "docs/selftest/%s/%s.md" % (EP, TASK))
+        with open(path) as fh:
+            text = fh.read()
+        import re
+        write(path, re.sub(r"Commit: [0-9a-f]{40}", "Commit: " + self.p.base, text))
+        git(self.p.dir, "commit", "-qam", "docs: x\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/self-test", self.p.ctx()), "not a commit of this pull request")
+
+    # ------------------------------------------------------------ ci
+    def test_cit04_failed_tests(self):
+        self.p.task()
+        write(os.path.join(self.p.dir, "tests/unit/test_fail.py"), "import unittest\n\n\nclass F(unittest.TestCase):\n"
+              "    def test_fail(self):\n        self.assertEqual(1, 2)\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "test: failing\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/ci", self.p.ctx(ci_results=self.p.ci_results())), "concluded 'failure'")
+
+    def test_ci_results_missing_or_for_other_sha(self):
+        self.p.task()
+        self.assertBlocked(self.run_check("factory/ci", self.p.ctx()))
+        out = self.p.ci_results()
+        data = jload(out)
+        data["head_sha"] = self.p.base
+        write(out, json.dumps(data))
+        self.assertBlocked(self.run_check("factory/ci", self.p.ctx(ci_results=out)), "not the head SHA")
+
+    # ------------------------------------------------------------ security
+    def test_cit05_secret_detected(self):
+        self.p.task()
+        r = self.run_check("factory/security", self.p.ctx(
+            security_results=self.p.security_results(secret_scan={"conclusion": "failure"})))
+        self.assertBlocked(r, "secret_scan")
+
+    def test_cit06_security_review_missing(self):
+        self.p.task()
+        r = self.run_check("factory/security", self.p.ctx(pr=self.p.pr(labels=["security-review-required"]),
+                                                         security_results=self.p.security_results()))
+        self.assertBlocked(r, "awaiting security review")
+
+    def test_cit16_security_not_applicable_open(self):
+        self.p.task()
+        r = self.run_check("factory/security", self.p.ctx(security_results=self.p.security_results()))
+        self.assertOpen(r)
+        self.assertIn("NOT APPLICABLE", r.summary())
+
+    def test_security_image_without_sbom_or_with_high_vulns(self):
+        self.p.task()
+        img = {"name": "api", "digest": "sha256:" + "a" * 64,
+               "scan": {"conclusion": "success", "counts": {"high": 2}}, "sbom": "missing.spdx.json"}
+        r = self.run_check("factory/security", self.p.ctx(security_results=self.p.security_results(images=[img])))
+        self.assertBlocked(r, "no SBOM")
+        self.assertIn("high vulnerabilities", r.summary())
+
+    def test_security_review_published_open(self):
+        self.p.task()
+        review = json.dumps({"ep_id": EP, "commit_sha": self.p.head, "outcome": "PASS", "gate_decision": "OPEN",
+                             "evaluator_role": "security-reviewer", "findings": []})
+        self.p.qa_package(extra={"security-review.json": review})
+        self.p.publish()
+        r = self.run_check("factory/security", self.p.ctx(pr=self.p.pr(labels=["security-review-required"]),
+                                                         security_results=self.p.security_results()))
+        self.assertOpen(r)
+
+    # ------------------------------------------------------------ qa-decision
+    def test_qa_awaiting_evidence(self):
+        self.p.task()
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "awaiting QA evidence")
+
+    def test_qa_inconclusive_blocks(self):
+        self.p.task()
+        self.p.qa_package(outcome="INCONCLUSIVE", decision="BLOCKED")
+        self.p.publish()
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "INCONCLUSIVE")
+
+    def test_qa_inconsistent_decision_refused_at_publication(self):
+        self.p.task()
+        self.p.qa_package(outcome="FAIL", decision="OPEN")
+        p = self.p.publish(check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("inconsistent", p.stderr)
+
+    def test_cit11_new_commit_invalidates_qa(self):
+        self.p.task()
+        self.p.qa_package()
+        self.p.publish()
+        git(self.p.dir, "commit", "-q", "--allow-empty", "-m", "chore: x\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "awaiting QA evidence")
+
+    def test_qa_evidence_by_wrong_identity(self):
+        self.p.task()
+        git(self.p.dir, "switch", "-q", "--orphan", "factory/evidence")
+        sh(self.p.dir, "git", "rm", "-rqf", "--ignore-unmatch", ".", check=False)
+        d = "evidence/%s/%s" % (EP, self.p.head)
+        write(os.path.join(self.p.dir, d, "qa-verdict.json"), "{}")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "forged")
+        git(self.p.dir, "switch", "-q", BRANCH)
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "not by the QA identity")
+
+    def test_qa_evidence_modified_after_publication(self):
+        self.p.task()
+        self.p.qa_package()
+        self.p.publish()
+        git(self.p.dir, "switch", "-q", "factory/evidence")
+        path = os.path.join(self.p.dir, "evidence/%s/%s/artifacts/run.log" % (EP, self.p.head))
+        write(path, "tampered\n")
+        env = {"GIT_AUTHOR_NAME": POLICY["qa_identity"]["name"], "GIT_COMMITTER_NAME": POLICY["qa_identity"]["name"]}
+        git(self.p.dir, "commit", "-qam", "edit", env=env)
+        git(self.p.dir, "switch", "-q", BRANCH)
+        self.assertBlocked(self.run_check("factory/qa-decision", self.p.ctx()), "append-only")
+
+    def test_publication_refuses_sensitive_data(self):
+        self.p.task()
+        self.p.qa_package(extra={"artifacts/run.log": "-----BEGIN RSA PRIVATE KEY-----\nabc\n"})
+        p = self.p.publish(check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("sensitive data", p.stderr)
+
+    # ------------------------------------------------------------ model-validation
+    def _model_change(self):
+        self.p.task()
+        write(os.path.join(self.p.dir, "models/score.txt"), "v2\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "feat: model\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+
+    def _thresholds(self, approved=True):
+        git(self.p.dir, "switch", "-q", "main")
+        write(os.path.join(self.p.dir, ".factory/model-thresholds.yaml"),
+              ("approved_by: 'PR #3 approved by @QuangAPL'\n" if approved else "") +
+              "metrics:\n  - {name: FAR, threshold: 0.001, comparison: '<='}\n  - {name: FRR, threshold: 0.05, comparison: '<='}\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "chore: thresholds")
+        self.p.base = git(self.p.dir, "rev-parse", "main")
+        git(self.p.dir, "switch", "-q", BRANCH)
+
+    def _model_report(self, far, frr, result):
+        return ("ep_id: %s\ncommit_sha: %s\nmodel: {name: m, version: '2'}\ndatasets: [{name: d, version: '1'}]\n"
+                "metrics:\n  - {name: FAR, value: %s}\n  - {name: FRR, value: %s}\nresult: %s\n"
+                % (EP, self.p.head, far, frr, result))
+
+    def test_model_not_applicable_open(self):
+        self.p.task()
+        r = self.run_check("factory/model-validation", self.p.ctx())
+        self.assertOpen(r)
+        self.assertEqual(r.outcome, "NOT_APPLICABLE")
+
+    def test_cit07_model_report_missing(self):
+        self._model_change()
+        self._thresholds()
+        self.assertBlocked(self.run_check("factory/model-validation", self.p.ctx()), "not published")
+
+    def test_cit08_threshold_not_met(self):
+        self._model_change()
+        self._thresholds()
+        self.p.qa_package(extra={"model-validation.yaml": self._model_report(0.002, 0.01, "PASS")})
+        self.p.publish()
+        r = self.run_check("factory/model-validation", self.p.ctx())
+        self.assertBlocked(r, "FAR = 0.002")
+        self.assertIn("inconsistent", r.summary())
+
+    def test_model_thresholds_unapproved_or_missing(self):
+        self._model_change()
+        self.assertBlocked(self.run_check("factory/model-validation", self.p.ctx()), "never inferred")
+        self._thresholds(approved=False)
+        self.p.qa_package(extra={"model-validation.yaml": self._model_report(0.0005, 0.01, "PASS")})
+        self.p.publish()
+        self.assertBlocked(self.run_check("factory/model-validation", self.p.ctx()), "approved_by")
+
+    def test_model_pass_open(self):
+        self._model_change()
+        self._thresholds()
+        self.p.qa_package(extra={"model-validation.yaml": self._model_report(0.0005, 0.01, "PASS")})
+        self.p.publish()
+        self.assertOpen(self.run_check("factory/model-validation", self.p.ctx()))
+
+    # ------------------------------------------------------------ config-integrity
+    def test_cit09_fcp_hash_mismatch(self):
+        self.p.task()
+        with open(os.path.join(self.p.dir, ".claude/rules/security.md"), "a") as fh:
+            fh.write("\n- weaker\n")
+        git(self.p.dir, "commit", "-qam", "x")
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        r = self.run_check("factory/config-integrity", self.p.ctx())
+        self.assertBlocked(r, "FCP file modified: .claude/rules/security.md")
+        self.assertIn("only the factory-sync identity", r.summary())
+
+    def test_config_unauthorized_agent_and_settings_drift(self):
+        self.p.task()
+        write(os.path.join(self.p.dir, ".claude/agents/super.md"), "---\nname: super\n---\n")
+        s = os.path.join(self.p.dir, ".claude/settings.json")
+        data = jload(s)
+        data["permissions"]["deny"].remove("Bash(gh pr merge *)")
+        write(s, json.dumps(data, indent=2) + "\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "x")
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        r = self.run_check("factory/config-integrity", self.p.ctx())
+        self.assertBlocked(r, "unauthorized addition")
+        self.assertIn("differs from the FCP baseline", r.summary())
+
+    def test_config_import_line_and_codeowners(self):
+        self.p.task()
+        cm = os.path.join(self.p.dir, "CLAUDE.md")
+        write(cm, "# no import\n")
+        write(os.path.join(self.p.dir, ".github/CODEOWNERS"), "* @someone\n")
+        git(self.p.dir, "commit", "-qam", "x")
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        r = self.run_check("factory/config-integrity", self.p.ctx())
+        self.assertBlocked(r, "CLAUDE.md must begin")
+        self.assertIn("CODEOWNERS must assign", r.summary())
+
+    # ------------------------------------------------------------ gatekeeper CLI
+    def test_cli_exit_codes_and_json(self):
+        self.p.task()
+        pr = os.path.join(self.tmp, "pr.json")
+        write(pr, json.dumps(self.p.pr()))
+        out = os.path.join(self.tmp, "r.json")
+        p = sh(ROOT, sys.executable, GATE, "factory/self-test", "factory/qa-decision", "--repo", self.p.dir,
+               "--base", "main", "--head", self.p.head, "--pr", pr, "--json", out, check=False)
+        self.assertEqual(p.returncode, 1)
+        res = {r["check"]: r for r in jload(out)}
+        self.assertEqual(res["factory/self-test"]["conclusion"], "success")
+        self.assertEqual(res["factory/qa-decision"]["conclusion"], "failure")
+
+    def test_cli_bad_input_blocks(self):
+        p = sh(ROOT, sys.executable, GATE, "all", "--repo", self.p.dir, "--base", "main", "--head", "deadbeef",
+               check=False)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("gatekeeper input error", p.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

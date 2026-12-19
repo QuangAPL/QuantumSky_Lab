@@ -19,3 +19,5 @@
 
 # QA working output (published to the factory/evidence branch, never committed here)
 .evidence-out/
+.venv/
+__pycache__/

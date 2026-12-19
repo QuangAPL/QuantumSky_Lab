@@ -165,6 +165,8 @@ The root `CLAUDE.md` and `.claude/` configure work **on** the factory repository
 │   └── logs/                      Hook audit logs (gitignored; uploaded by CI)
 ├── .factory/
 │   ├── applicability.yaml         Path-based gate applicability (06.13.8)
+│   ├── ci.yaml                    CI jobs and required jobs for factory/ci (LAB-07 §07.6.7)
+│   ├── model-thresholds.yaml      Approved model thresholds, when QG-05M applies (LAB-07 §07.6.9)
 │   ├── project-settings.json      Project settings additions (LAB-09 §09.6.7)
 │   └── size-exclusions            Files excluded from PR size (LAB-07 §07.5.5)
 ├── .github/                       LAB-07

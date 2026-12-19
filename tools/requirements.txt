@@ -1,0 +1,3 @@
+# Gatekeeper and factory-sync dependencies (Python >= 3.8). Install in a virtual environment:
+#   python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
+PyYAML==6.0.2
