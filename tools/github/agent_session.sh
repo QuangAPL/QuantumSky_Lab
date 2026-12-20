@@ -20,7 +20,7 @@ token=$(python3 "$factory/tools/github/app_token.py" --identity dev --key "$key"
 bot_id=$(GH_TOKEN="$token" gh api "users/${name/\[bot\]/%5Bbot%5D}" --jq .id)
 git -C "$project" config user.name "$name"
 git -C "$project" config user.email "${bot_id}+${name}@users.noreply.github.com"
-git -C "$project" config credential.https://github.com.helper ""
+git -C "$project" config --replace-all credential.https://github.com.helper ""  # re-runnable (F-06)
 git -C "$project" config --add credential.https://github.com.helper "!gh auth git-credential"
 echo "Session as $name for $repo (token valid 1 hour). Role: $role"
 cd "$project"

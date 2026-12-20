@@ -1,8 +1,8 @@
 {
   "name": "QuantumSky_Lab Factory Configuration Package",
   "id": "FCP",
-  "version": "0.2.0",
-  "status": "released 2026-12-19 - pilot project only; see docs/validation/CT-FCP-0.2.0.md and SEC-FCP-0.2.0.md",
+  "version": "0.2.1",
+  "status": "draft - ADR-0004 lifecycle document PRs; not released until CT-FCP-0.2.1 and SEC-FCP-0.2.1 are complete",
   "lab_baseline": "LAB-01..LAB-09: 1.0",
   "claude_code_min_version": "2.1.295",
   "python_min_version": "3.8",

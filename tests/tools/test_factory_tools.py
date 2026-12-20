@@ -530,6 +530,108 @@ class FactoryToolsTest(unittest.TestCase):
         pr = self._sync_branch(path="src/backdoor.py")
         self.assertBlocked(self.run_check("factory/self-test", self.p.ctx(pr=pr)))
 
+    # ------------------------------------------------------------ ADR-0004 lifecycle document PRs
+    def _doc_branch(self, branch, path, status="draft", role="spec-analyst", ep="EP-DEMO-0002", extra=None):
+        git(self.p.dir, "switch", "-q", "-c", branch, "main")
+        write(os.path.join(self.p.dir, path), "---\nstatus: %s\n---\n# Doc\n" % status)
+        for x in extra or []:
+            write(os.path.join(self.p.dir, x), "x\n")
+        git(self.p.dir, "add", "-A")
+        trail = "\n\nAgent-Role: %s" % role + ("\nEP-ID: %s" % ep if ep else "")
+        git(self.p.dir, "commit", "-q", "-m", "docs: draft" + trail)
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        return self.p.head
+
+    def _approve(self, path):
+        """The Human Owner sets status: approved (a commit without trailers) and approves the head."""
+        write(os.path.join(self.p.dir, path), "---\nstatus: approved\n---\n# Doc\n")
+        git(self.p.dir, "commit", "-q", "-am", "docs: approve")
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        return [{"user": POLICY["human_owner"], "state": "APPROVED", "commit_id": self.p.head}]
+
+    def _spec_pr(self, **over):
+        d = dict(title="[EP-DEMO-0002] spec: FX API", head_ref="ep-0002/spec-fx-api", body="EP: #3",
+                 ep={"id": "EP-DEMO-0002", "authorized_label_actor": POLICY["human_owner"]}, task=None, reviews=[])
+        d.update(over)
+        pr = self.p.pr(**d)
+        pr.pop("task")
+        return pr
+
+    def test_adr0004_spec_pr_flow(self):
+        path = "docs/specs/EP-DEMO-0002/fx-api.md"
+        self._doc_branch("ep-0002/spec-fx-api", path)
+        draft = self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr()))
+        self.assertBlocked(draft, "status: approved")
+        self.assertIn("approving review", draft.summary())
+        for name in ("factory/self-test", "factory/qa-decision"):
+            r = self.run_check(name, self.p.ctx(pr=self._spec_pr()))
+            self.assertOpen(r)
+            self.assertEqual(r.outcome, "NOT_APPLICABLE")
+        reviews = self._approve(path)
+        self.assertOpen(self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr(reviews=reviews))))
+        stale = [{"user": POLICY["human_owner"], "state": "APPROVED", "commit_id": "0" * 40}]
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr(reviews=stale))),
+                           "not the head")
+        other = [{"user": "someone", "state": "APPROVED", "commit_id": self.p.head}]
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr(reviews=other))))
+        later = reviews + [{"user": POLICY["human_owner"], "state": "CHANGES_REQUESTED", "commit_id": self.p.head}]
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr(reviews=later))))
+
+    def test_adr0004_spec_pr_preconditions(self):
+        path = "docs/specs/EP-DEMO-0002/fx-api.md"
+        self._doc_branch("ep-0002/spec-fx-api", path)
+        reviews = self._approve(path)
+        no_ap0 = self._spec_pr(reviews=reviews, ep={"id": "EP-DEMO-0002"})
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=no_ap0)), "AP-0")
+        by_owner = self._spec_pr(reviews=reviews, author=POLICY["human_owner"])
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=by_owner)), "INVALID author")
+        bad_title = self._spec_pr(reviews=reviews, title="spec for FX")
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=bad_title)), "INVALID title")
+        no_reviews = self._spec_pr()
+        no_reviews.pop("reviews")
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=no_reviews)), "review data")
+
+    def test_adr0004_path_outside_area_is_a_task_pr(self):
+        path = "docs/specs/EP-DEMO-0002/fx-api.md"
+        self._doc_branch("ep-0002/spec-fx-api", path, extra=["src/backdoor.py"])
+        reviews = self._approve(path)
+        pr = self._spec_pr(reviews=reviews)
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)), "INVALID branch")
+        self.assertBlocked(self.run_check("factory/self-test", self.p.ctx(pr=pr)))
+
+    def test_adr0004_wrong_role_trailer(self):
+        path = "docs/specs/EP-DEMO-0002/fx-api.md"
+        self._doc_branch("ep-0002/spec-fx-api", path, role="developer")
+        reviews = self._approve(path)
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=self._spec_pr(reviews=reviews))),
+                           "may not author")
+
+    def test_adr0004_arch_needs_approved_spec_on_base(self):
+        path = "docs/architecture/EP-DEMO-0002/fx-api.md"
+        self._doc_branch("ep-0002/arch-fx-api", path, role="solution-architect")
+        reviews = self._approve(path)
+        pr = self._spec_pr(reviews=reviews, title="[EP-DEMO-0002] arch: FX API", head_ref="ep-0002/arch-fx-api")
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)), "AP-1 precedes AP-2")
+        # EP-DEMO-0001 has an approved spec on main (Project fixture)
+        git(self.p.dir, "switch", "-q", "main")
+        git(self.p.dir, "branch", "-q", "-D", "ep-0002/arch-fx-api")
+        self._doc_branch("ep-0001/arch-calc", "docs/adr/ADR-0001.md", role="solution-architect", ep=EP)
+        reviews = self._approve("docs/adr/ADR-0001.md")
+        pr = self._spec_pr(reviews=reviews, title="[%s] arch: calculator" % EP, head_ref="ep-0001/arch-calc",
+                           ep={"id": EP, "authorized_label_actor": POLICY["human_owner"]})
+        self.assertOpen(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)))
+
+    def test_adr0004_charter_pr(self):
+        path = "docs/charter/PROJECT_CHARTER.md"
+        self._doc_branch("charter/project-charter", path, role="documentation-engineer", ep=None)
+        reviews = self._approve(path)
+        pr = self.p.pr(title="charter: Project Charter v0.1.0", head_ref="charter/project-charter", body="",
+                       ep=None, reviews=reviews)
+        pr.pop("ep")
+        pr.pop("task")
+        self.assertOpen(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)))
+        self.assertEqual(self.run_check("factory/self-test", self.p.ctx(pr=pr)).outcome, "NOT_APPLICABLE")
+
     def test_security_review_published_after_qa(self):
         self.p.task()
         self.p.qa_package()

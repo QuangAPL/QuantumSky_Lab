@@ -87,6 +87,49 @@ def main():
     check("HK-03", "unknown agent_type", write(root, "src/calculator.py", "general-purpose"), "DENY")
     check("HK-03", "malformed input", hook(root, "guard_paths.py", "not json"), "DENY")
 
+    # ADR-0004 §3: document roles (spec-analyst, solution-architect, documentation-engineer)
+    start = git(root, "symbolic-ref", "--short", "HEAD")
+    try:
+        git(root, "switch", "-q", "-c", "ep-0009/spec-ct-doc")
+        check("CT-21", "spec-analyst: git status", bash(root, "git status", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: gh issue view", bash(root, "gh issue view 3 --comments", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: commit on own branch",
+              bash(root, "git add docs/specs/x.md && git commit -m 'docs(spec): a -> b' -m 'Agent-Role: spec-analyst'",
+                   "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: push own branch", bash(root, "git push -u origin ep-0009/spec-ct-doc", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: gh pr create", bash(root, "gh pr create --title t --body 'EP: #3'", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: push main", bash(root, "git push origin main", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: push another class", bash(root, "git push origin HEAD:ep-0009/arch-x", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: task branch", bash(root, "git switch -c ep-0009/task-0001-x", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: shell write", bash(root, "echo x > docs/specs/x.md", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: rm", bash(root, "rm docs/specs/x.md", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: python", bash(root, "python3 -c 'print(1)'", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: nested shell", bash(root, "bash -c 'git push origin main'", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: command substitution", bash(root, 'git commit -m "$(cat msg)"', "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: gh pr merge", bash(root, "gh pr merge 5", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: gh api", bash(root, "gh api repos/o/r", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: git config", bash(root, "git config user.name x", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: find -delete", bash(root, "find . -name '*.md' -delete", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: sort -o", bash(root, "sort -o docs/x.md docs/y.md", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: git diff --output", bash(root, "git diff --output=src/x.py", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: rg --pre", bash(root, "rg --pre ./x.sh foo", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: tee", bash(root, "git log | tee src/x.py", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: read pipeline", bash(root, "git log --oneline | head -5 | sort", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: writes approved status",
+              write(root, "docs/specs/EP-CT-0009/x.md", "spec-analyst", content="---\nstatus: approved\n---\n"), "DENY")
+        check("CT-21", "solution-architect: arch branch", bash(root, "git switch -c ep-0009/arch-ct", "solution-architect"), "ALLOW")
+        check("CT-21", "solution-architect: spec branch", bash(root, "git switch -c ep-0009/spec-x", "solution-architect"), "DENY")
+        check("CT-21", "documentation-engineer: charter branch",
+              bash(root, "git switch -c charter/project-charter", "documentation-engineer"), "ALLOW")
+        check("CT-21", "documentation-engineer: writes approved charter",
+              write(root, "docs/charter/PROJECT_CHARTER.md", "documentation-engineer",
+                    content="---\nstatus: approved\n---\n"), "DENY")
+        git(root, "switch", "-q", "main")
+        check("CT-21", "spec-analyst: commit on main", bash(root, "git commit -m x", "spec-analyst"), "DENY")
+    finally:
+        git(root, "switch", "-q", start)
+        git(root, "branch", "-q", "-D", "ep-0009/spec-ct-doc")
+
     # CT-13: hook library missing -> blocked
     lib = os.path.join(root, ".claude", "hooks", "factory_common.py")
     tmp = lib + ".ct13"

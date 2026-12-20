@@ -29,10 +29,13 @@ def event(body):
 
 
 class FakeAPI:
-    def __init__(self, ep_events, task_labels, ep_labels=("ep-authorized",)):
+    def __init__(self, ep_events, task_labels, ep_labels=("ep-authorized",), reviews=()):
         self.ep_events, self.task_labels, self.ep_labels = ep_events, task_labels, ep_labels
+        self.reviews = list(reviews)
 
     def __call__(self, path, paginate=False):
+        if path.endswith("/pulls/7/reviews"):
+            return self.reviews
         if path.endswith("/issues/11"):
             return {"title": "[EP-X-0001] Fraud scoring", "labels": [{"name": n} for n in self.ep_labels], "state": "open"}
         if path.endswith("/issues/11/events"):
@@ -63,6 +66,13 @@ class PRContextTest(unittest.TestCase):
                          "labfactory-dev[bot]")
         api = FakeAPI([labeled("QuangAPL"), labeled("QuangAPL", "unlabeled")], ["state:READY"], ep_labels=())
         self.assertNotIn("authorized_label_actor", pr_context.build(event(self.BODY), "o/r", api)["ep"])
+
+    def test_reviews_in_submission_order(self):
+        reviews = [{"user": {"login": "QuangAPL"}, "state": "APPROVED", "commit_id": "a" * 40, "body": "ok"},
+                   {"user": {"login": "QuangAPL"}, "state": "DISMISSED", "commit_id": "a" * 40}]
+        ctx = pr_context.build(event("no links"), "o/r", FakeAPI([], [], reviews=reviews))
+        self.assertEqual(ctx["reviews"], [{"user": "QuangAPL", "state": "APPROVED", "commit_id": "a" * 40},
+                                          {"user": "QuangAPL", "state": "DISMISSED", "commit_id": "a" * 40}])
 
     def test_missing_links_and_ambiguous_state(self):
         ctx = pr_context.build(event("no links"), "o/r", FakeAPI([], []))

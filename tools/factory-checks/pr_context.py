@@ -10,6 +10,7 @@ Linking convention (PR template, A-03): the PR body contains the lines
 The EP issue title starts with [EP-...-NNNN]; the task issue title with [EP-...-NNNN][TASK-NNNN].
 EP authorization = the actor who most recently applied the label `ep-authorized` to the EP issue
 (read from the issue events, not from the label list). Task state = its `state:<STATE>` label.
+Reviews (ADR-0004 §2) = every submitted review as {user, state, commit_id}, in submission order.
 Anything missing is left out, and the gatekeeper reports it as MISSING (BLOCKED).
 """
 import argparse
@@ -44,6 +45,9 @@ def build(event, repo, api=gh_api):  # api(path, paginate=False)
         "head_ref": pr["head"]["ref"], "head_sha": pr["head"]["sha"],
         "labels": [l["name"] for l in pr.get("labels") or []],
     }
+    ctx["reviews"] = [{"user": (rv.get("user") or {}).get("login"), "state": rv.get("state"),
+                       "commit_id": rv.get("commit_id")}
+                      for rv in api("repos/%s/pulls/%d/reviews" % (repo, pr["number"]), paginate=True)]
     links = {k.lower(): int(n) for k, n in LINK.findall(ctx["body"])}
     if "ep" in links:
         issue = api("repos/%s/issues/%d" % (repo, links["ep"]))

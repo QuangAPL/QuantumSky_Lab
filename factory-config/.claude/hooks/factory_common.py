@@ -40,8 +40,17 @@ GOVERNED = (
     "docs/governance/**",
 )
 
-# Documents that become governed once marked approved (LAB-06 06.8.3).
-APPROVABLE = ("docs/specs/**", "docs/architecture/**", "docs/adr/**")
+# Documents that become governed once marked approved (LAB-06 06.8.3; Project Charter: ADR-0004).
+APPROVABLE = ("docs/specs/**", "docs/architecture/**", "docs/adr/**", "docs/charter/**")
+
+# Document roles with a restricted Bash allowance (ADR-0004 §3). Each role may commit and push only
+# on the branch classes listed here; everything else in its shell is read-only (guard_bash, HK-02).
+TASK_BRANCH = r"^ep-[0-9]{4}/task-[0-9]{4}-[a-z0-9-]+$"
+DOC_ROLE_BRANCHES = {
+    "spec-analyst": (r"^ep-[0-9]{4}/spec-[a-z0-9-]+$",),
+    "solution-architect": (r"^ep-[0-9]{4}/arch-[a-z0-9-]+$",),
+    "documentation-engineer": (r"^charter/[a-z0-9-]+$", TASK_BRANCH),
+}
 
 # Write-scope matrix (LAB-06 06.4.3). Each entry: (allow globs, deny globs).
 WRITE_SCOPE = {
@@ -177,6 +186,11 @@ def is_approved_document(rel, root, new_content=None):
             return bool(APPROVED_STATUS.search(fh.read(20000)))
     except OSError:
         return False
+
+
+def doc_branch_allowed(role, branch):
+    """True if a document role may commit or push on this branch (ADR-0004 §3)."""
+    return bool(branch) and any(re.match(p, branch) for p in DOC_ROLE_BRANCHES.get(role, ()))
 
 
 def in_write_scope(role, rel):

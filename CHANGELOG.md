@@ -25,6 +25,20 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
 
+## [FCP 0.2.1] — draft (20 December 2026)
+
+Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot findings F-05 … F-09.
+
+- Gatekeeper: third PR class for the Project Charter (`charter/<slug>`), specification (`ep-NNNN/spec-<slug>`), and architecture (`ep-NNNN/arch-<slug>`). `factory/pr-hygiene` checks author (ID-DEV), title, document area, AP-0 (spec, arch), an approved specification on the base (arch), `status: approved` on every changed document, and the Human Owner's approving review at the head SHA; `factory/self-test` and `factory/qa-decision` are NOT APPLICABLE.
+- `pr_context.py` records PR reviews; `factory-gatekeeper.yml` also runs on `pull_request_review` (submitted, dismissed).
+- R-MAIN: `require_last_push_approval: false` (sole Human Owner; stale approvals are still dismissed on push).
+- Agents AG-02 spec-analyst, AG-03 solution-architect, AG-09 documentation-engineer gain a restricted Bash (HK-02 allowlist: read-only inspection; branch, add, commit, push on their own branch class; `gh issue view|list|comment`, `gh pr create|view|list|checks|status|diff`; no shell writes, no command substitution).
+- HK-03: `docs/charter/**` is an approvable document (agents cannot set or edit `status: approved`).
+- R-06 Git Workflow: branch and title forms for lifecycle documents.
+- `tools/github/agent_session.sh` is re-runnable (F-06).
+- Tests: tool tests 64/64 (+7), hook-level suite 72/72 (+28, CT-21).
+- Pending before release: live CT run (Claude Code), CT-20 rollback, security review SEC-FCP-0.2.1, LAB-04/05/06/07/09 revision records.
+
 ## [FCP 0.2.0] — 19 December 2026
 
 Released for the pilot project only. Approved by the Human Owner on 19 December 2026.

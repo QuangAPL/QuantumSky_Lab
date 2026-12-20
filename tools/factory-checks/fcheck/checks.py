@@ -81,6 +81,152 @@ def sync_pr(ctx):
 
 SYNC_NA = "FCP distribution PR by ID-SYNC (ADR-0003): factory-owned configuration only; "
 
+# ------------------------------------------------------------------ ADR-0004 lifecycle documents
+
+EP_ID_PATTERN = r"EP-[A-Z0-9]+(?:-[A-Z0-9]+)*-([0-9]{4})"
+DOC_KINDS = {
+    # kind: (branch, title, agent roles allowed in Agent-Role, approval point)
+    "charter": (re.compile(r"^charter/[a-z0-9-]+$"), re.compile(r"^charter: \S"),
+                ("documentation-engineer",), "Project Charter baseline (LAB-09 09.4.5)"),
+    "spec": (re.compile(r"^ep-([0-9]{4})/spec-[a-z0-9-]+$"), re.compile(r"^\[(%s)\] spec: \S" % EP_ID_PATTERN),
+             ("spec-analyst",), "AP-1"),
+    "arch": (re.compile(r"^ep-([0-9]{4})/arch-[a-z0-9-]+$"), re.compile(r"^\[(%s)\] arch: \S" % EP_ID_PATTERN),
+             ("solution-architect",), "AP-2"),
+}
+DOC_NA = "lifecycle document PR (ADR-0004): "
+
+
+def _doc_ep_id(ctx):
+    ep = (ctx.pr.get("ep") or {}).get("id")
+    if ep:
+        return ep
+    for kind in ("spec", "arch"):
+        m = DOC_KINDS[kind][1].match(ctx.pr.get("title") or "")
+        if m:
+            return m.group(1)
+    return None
+
+
+def doc_areas(kind, ep_id):
+    if kind == "charter":
+        return ["docs/charter/**"]
+    if kind == "spec":
+        return ["docs/specs/%s/**" % ep_id] if ep_id else []
+    return ["docs/architecture/**", "docs/adr/**"]
+
+
+def doc_pr(ctx):
+    """Kind of a lifecycle document PR (ADR-0004 §1), or None.
+
+    The branch must match a document class and every changed path must lie in that class's
+    document area; one path outside it makes the PR an ordinary task PR.
+    """
+    pr = ctx.pr or {}
+    branch = pr.get("head_ref") or ""
+    kind = next((k for k, v in DOC_KINDS.items() if v[0].match(branch)), None)
+    if kind is None:
+        return None
+    areas = doc_areas(kind, _doc_ep_id(ctx))
+    paths = changed_paths(ctx.repo, ctx.base, ctx.head)
+    if not areas or not paths or not all(match_any(p, areas) for p in paths):
+        return None
+    return kind
+
+
+def _owner_review(ctx):
+    """State and commit of the Human Owner's latest decisive review, from the PR context."""
+    reviews = ctx.pr.get("reviews")
+    if reviews is None:
+        return None, None
+    owner = ctx.policy.get("human_owner")
+    last = None
+    for rv in reviews:
+        if rv.get("user") == owner and rv.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            last = rv
+    return (last.get("state"), last.get("commit_id")) if last else (None, None)
+
+
+def doc_hygiene(ctx, kind, r):
+    """factory/pr-hygiene for lifecycle document PRs (ADR-0004 §1-§2)."""
+    branch_re, title_re, roles, ap = DOC_KINDS[kind]
+    pr = ctx.pr
+    owner = ctx.policy.get("human_owner")
+    dev = (ctx.policy.get("dev_identity") or {}).get("name")
+    r.note("lifecycle document PR (ADR-0004): %s" % kind)
+    if pr.get("head_sha") and pr["head_sha"] != ctx.head:
+        r.error("pull request head %s differs from evaluated SHA" % pr["head_sha"])
+    if pr.get("author") != dev:
+        r.error("INVALID author %r: lifecycle document PRs are opened by %s; the Human Owner approves by review "
+                "(ADR-0004 §1)" % (pr.get("author"), dev))
+    tm = title_re.match(pr.get("title") or "")
+    if not tm:
+        r.error("INVALID title %r (ADR-0004: %s)" % (pr.get("title"), title_re.pattern))
+
+    ep_id = None
+    if kind in ("spec", "arch"):
+        ep_ctx = pr.get("ep") or {}
+        ep_id = ep_ctx.get("id") or (tm.group(1) if tm else None)
+        if not ep_ctx:
+            r.miss("MISSING linked EP issue (EP: #n)")
+        elif not ep_ctx.get("authorized_label_actor"):
+            r.miss("MISSING 'ep-authorized' label on the EP issue (AP-0)")
+        elif ep_ctx["authorized_label_actor"] != owner:
+            r.error("INVALID EP authorization: 'ep-authorized' applied by %s, not by the Human Owner"
+                    % ep_ctx["authorized_label_actor"])
+        if tm and ep_ctx.get("id") and tm.group(1) != ep_ctx["id"]:
+            r.error("INVALID title EP-ID %s differs from the linked EP %s" % (tm.group(1), ep_ctx["id"]))
+        bm = branch_re.match(pr.get("head_ref") or "")
+        if ep_id and bm and not ep_id.endswith("-" + bm.group(1)):
+            r.error("INVALID branch number ep-%s does not match %s" % (bm.group(1), ep_id))
+    if kind == "arch" and ep_id:
+        listing = git(ctx.repo, "ls-tree", "-r", "--name-only", ctx.base, "docs/specs/%s" % ep_id)
+        specs = [p for p in listing.splitlines() if p.endswith(".md")]
+        approved = [p for p in specs if str(front_matter(show(ctx.repo, ctx.base, p, required=False) or "")
+                                            .get("status", "")).lower() == "approved"]
+        if not approved:
+            r.miss("MISSING approved specification for %s on the base branch (AP-1 precedes AP-2)" % ep_id)
+
+    # Every changed document must be approved at the head (status set by the Human Owner).
+    for path in changed_paths(ctx.repo, ctx.base, ctx.head):
+        if not path.endswith(".md"):
+            continue
+        text = show(ctx.repo, ctx.head, path, required=False)
+        if text is None:
+            r.error("INVALID deletion of %s: lifecycle documents change only through a change request (SK-04)" % path)
+            continue
+        status = str(front_matter(text).get("status", "")).lower()
+        if status != "approved":
+            r.miss("BLOCKED – awaiting %s: the Human Owner sets 'status: approved' in %s (now %r)"
+                   % (ap, path, status or "none"))
+
+    state, commit = _owner_review(ctx)
+    if state is None and ctx.pr.get("reviews") is None:
+        r.miss("MISSING review data in the pull request context")
+    elif state != "APPROVED":
+        r.miss("BLOCKED – awaiting the Human Owner's approving review (%s)" % ap)
+    elif commit != ctx.head:
+        r.miss("BLOCKED – the Human Owner's approval is for %s, not the head %s" % ((commit or "?")[:12], ctx.head[:12]))
+    else:
+        r.note("approved by %s at %s (%s)" % (owner, ctx.head[:12], ap))
+
+    commits = pr_commits(ctx.repo, ctx.base, ctx.head)
+    if not commits:
+        r.error("INVALID pull request: no commits between base and head")
+    for sha, parents, msg in commits:
+        if parents > 1:
+            continue
+        t = trailers(msg)
+        role = t.get("Agent-Role")
+        if not role:
+            r.note("commit %s has no Agent-Role trailer: treated as a Human Owner edit, covered by the "
+                   "approving review" % sha[:12])
+            continue
+        if role not in roles and role != "human":
+            r.error("INVALID commit %s: Agent-Role %r may not author a %s document" % (sha[:12], role, kind))
+        if ep_id and t.get("EP-ID") != ep_id:
+            r.error("INVALID commit %s: EP-ID %r, expected %s" % (sha[:12], t.get("EP-ID"), ep_id))
+    return r
+
 
 def _md_sections(text):
     out, cur = {}, None
@@ -105,6 +251,9 @@ def pr_hygiene(ctx):
     if sync_pr(ctx):
         r.not_applicable = SYNC_NA + "traceability through factory.lock and the FCP release record"
         return r
+    kind = doc_pr(ctx)
+    if kind:
+        return doc_hygiene(ctx, kind, r)
     if pr.get("head_sha") and pr["head_sha"] != ctx.head:
         r.error("pull request head %s differs from evaluated SHA" % pr["head_sha"])
 
@@ -208,6 +357,9 @@ def self_test(ctx):
     r = Result("factory/self-test", ctx.head, ["QG03-C04", "QG04-C01"])
     if sync_pr(ctx):
         r.not_applicable = SYNC_NA + "no implementation task"
+        return r
+    if doc_pr(ctx):
+        r.not_applicable = DOC_NA + "no implementation task"
         return r
     ep_id, task_id = ctx.ids()
     path = "docs/selftest/%s/%s.md" % (ep_id, task_id)
@@ -357,6 +509,10 @@ def qa_decision(ctx):
     if sync_pr(ctx):
         r.not_applicable = SYNC_NA + ("the FCP release was validated by CT-01 … CT-20 (LAB-06 06.9.6) and "
                                       "factory/config-integrity verifies every file against that release")
+        return r
+    if doc_pr(ctx):
+        r.not_applicable = DOC_NA + ("no implementation to assess; the Human Owner's approving review is the "
+                                     "acceptance (ADR-0004 §2)")
         return r
     ep_id, task_id = ctx.ids()
     qa_id = ctx.policy.get("qa_identity")

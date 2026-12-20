@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted (Human Owner, 20 December 2026) |
+| Status | Accepted (Human Owner, 20 December 2026); **amended** the same day after F-09 (Human Owner approved) |
 | Date | 20 December 2026 |
 | Decider | Human Owner |
-| Origin | Pilot qts-pilot-fx, findings F-05 … F-08 (`docs/validation/PILOT-qts-pilot-fx.md`) |
-| Affects | LAB-04 (S1, S2), LAB-05 (AP-1, AP-2), LAB-06 (AG-02, AG-03, HK-04 `deliverable_check`), LAB-07 §07.5.2, LAB-09 §09.4.5, `PILOT_RUNBOOK.md` Phase 2 |
+| Origin | Pilot qts-pilot-fx, findings F-05 … F-09 (`docs/validation/PILOT-qts-pilot-fx.md`) |
+| Affects | LAB-04 (S1, S2), LAB-05 (AP-1, AP-2), LAB-06 (AG-02, AG-03, AG-09, HK-02, HK-03), LAB-07 §07.4 (R-MAIN), §07.5.2, LAB-09 §09.4.5, R-06, `PILOT_RUNBOOK.md` Phase 2 |
 
 ## Context
 
@@ -15,27 +15,36 @@ The first live run of Phase 2 (20 December 2026) showed that FCP 0.2.0 defines a
 - **F-05** — `factory/pr-hygiene` blocks a Project Charter PR (LAB-09 §09.4.5) and a specification PR (S1), which cannot link to an approved specification because it is the one being approved. R-MAIN has no bypass actor.
 - **F-07** — `spec-analyst` (and, by the same pattern, `solution-architect`) has no Bash: it can write its deliverable but cannot branch, commit, push, or read the EP issue.
 - **F-08** — Branch convention A-01 (`ep-NNNN/task-NNNN-<slug>`) needs a TASK-ID, but tasks exist only from S3.
+- **F-09** — R-MAIN requires an approving code-owner review with `require_last_push_approval`, and the Human Owner is the only code owner. A PR authored by the Human Owner can never be approved (GitHub forbids self-approval), and a commit he pushes to an agent PR voids his own approval.
 - **F-06** (tooling, same release) — `agent_session.sh` fails on its second run in a clone (`credential.https://github.com.helper` has two values).
 
-## Proposed decision
+## Decision (as amended)
+
+**Principle: factory identities author every pull request; the Human Owner approves by review.**
 
 ### 1. A third PR class: lifecycle document PR
 
-| Kind | Branch | Title | Allowed changed paths | Preconditions |
-|---|---|---|---|---|
-| Charter | `charter/<slug>` | `charter: <summary>` | `docs/charter/**` | Author is the Human Owner |
-| Specification (S1) | `ep-NNNN/spec-<slug>` | `[<EP-ID>] spec: <summary>` | `docs/specs/<EP-ID>/**` | Linked EP (`EP: #n`) authorised by the Human Owner (AP-0) |
-| Architecture (S2) | `ep-NNNN/arch-<slug>` | `[<EP-ID>] arch: <summary>` | `docs/architecture/**`, `docs/adr/**` | AP-0, and an approved specification for the EP on the base branch (AP-1) |
+| Kind | Branch | Title | Allowed changed paths | Author (`Agent-Role`) | Preconditions |
+|---|---|---|---|---|---|
+| Charter | `charter/<slug>` | `charter: <summary>` | `docs/charter/**` | ID-DEV (`documentation-engineer`) | — |
+| Specification (S1) | `ep-NNNN/spec-<slug>` | `[<EP-ID>] spec: <summary>` | `docs/specs/<EP-ID>/**` | ID-DEV (`spec-analyst`) | AP-0 on the linked EP (`EP: #n`) |
+| Architecture (S2) | `ep-NNNN/arch-<slug>` | `[<EP-ID>] arch: <summary>` | `docs/architecture/**`, `docs/adr/**` | ID-DEV (`solution-architect`) | AP-0, and an approved specification for the EP on the base branch (AP-1) |
 
-For this class `factory/pr-hygiene` checks the branch, title, path set, and preconditions above instead of task, Self-Test Report, and specification link; `factory/self-test` and `factory/qa-decision` are NOT APPLICABLE with a stated reason (ADR-0003 pattern). The other checks run unchanged. The class is recognised only when **every** changed path is inside the allowed set; one path outside it makes the PR an ordinary task PR.
+The class is recognised only when **every** changed path is inside the allowed set; one path outside it makes the PR an ordinary task PR. `factory/self-test` and `factory/qa-decision` are NOT APPLICABLE with a stated reason (ADR-0003 pattern); the other checks run unchanged. Commits without an `Agent-Role` trailer are treated as Human Owner edits (covered by the approving review); a trailer naming another role is INVALID.
 
-### 2. Approval is the Human Owner's merge of an approved document
+The Charter's content is the Human Owner's; the Documentation Engineer only commits it and opens the PR.
 
-The approval point (AP-1, AP-2, Charter baseline) is recorded by the Human Owner setting `status: approved` in the document's front matter and merging. CODEOWNERS makes the Human Owner the required reviewer of `docs/charter/**`, `docs/specs/**`, `docs/architecture/**`, `docs/adr/**`. Open question for the decider: should the gatekeeper also verify that the commit setting `status: approved` is authored by the Human Owner?
+### 2. Approval = `status: approved` + the Human Owner's approving review at the head
 
-### 3. Document roles may commit their own deliverables
+`factory/pr-hygiene` stays BLOCKED until (a) every changed document has `status: approved` in its front matter and (b) the Human Owner's latest decisive review is APPROVED for the head SHA (from the PR reviews API; a review cannot be forged by a commit). The Human Owner sets the status himself in the PR (agents cannot: HK-03), then approves. The gatekeeper also runs on `pull_request_review` so the check turns green on approval.
 
-`spec-analyst` and `solution-architect` receive a restricted Bash allowance, enforced by `guard_bash` (HK-02): `git switch -c`, `git add`, `git commit`, `git push` on their own branch class only, and read-only `gh issue view` / `gh issue list`. No other commands. Alternative considered: Orchestrator commits on their behalf — rejected because the Orchestrator's write scope is `docs/plans/**` and the commit would misattribute the deliverable.
+R-MAIN changes `require_last_push_approval` to **false**: with a single Human Owner it only prevented him from approving after his own edit. `dismiss_stale_reviews_on_push` stays **true**, so any later agent push voids the approval.
+
+This replaces the open question in the first version (verifying the author of the `status: approved` commit): commit authorship can be forged, a GitHub review cannot.
+
+### 3. Document roles commit their own deliverables
+
+`spec-analyst`, `solution-architect`, and `documentation-engineer` get Bash under an HK-02 allowlist: read-only inspection; `git switch -c`, `add`, `commit`, `push` only on their own branch class (documentation-engineer: `charter/<slug>` and assigned task branches); `gh issue view|list|comment`, `gh pr create|view|list|checks|status|diff`. Refused: any other command, shell file writes (files change only through Write/Edit under HK-03), wrappers, nested shells, command substitution, heredocs. `docs/charter/**` becomes an approvable document in HK-03.
 
 ### 4. Tooling fix
 
@@ -44,5 +53,6 @@ The approval point (AP-1, AP-2, Charter baseline) is recorded by the Human Owner
 ## Consequences
 
 - Charter, specification, and architecture reach `main` through the gates with no ruleset bypass; pilot deviation D-01 is not needed.
+- The Human Owner must apply the R-MAIN change (`apply_rulesets.py`) in each project.
 - Requires: gatekeeper and `deliverable_check` changes, agent definition changes, guard_bash allowlist, tests in `tests/tools/` and `tests/config/`, CT re-run for affected hooks, security review of the Bash allowance, FCP 0.2.1 release and `factory-sync upgrade` of `qts-pilot-fx`.
 - LAB-04/05/07/09 revision records and `PILOT_RUNBOOK.md` Phase 2 updated to name the branch and title forms.

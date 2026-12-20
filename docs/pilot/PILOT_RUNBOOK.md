@@ -30,11 +30,12 @@ Deviation recorded for the pilot: the seven required checks are added to R-MAIN 
 
 ## Phase 2 — First Engineering Package
 
-Local sessions act as ID-DEV: `tools/github/agent_session.sh ~/Projects/qts-pilot-fx <role> <labfactory-dev key.pem>`.
+Local sessions act as ID-DEV: `tools/github/agent_session.sh ~/Projects/qts-pilot-fx <role> <labfactory-dev key.pem>`. Every pull request is opened by ID-DEV; the Human Owner approves by review and never authors a pull request to `main` (ADR-0004, FCP ≥ 0.2.1).
 
-1. **S0 Intake** — Human Owner opens a Request issue (form *Request*). Orchestrator session registers it (SK-01), creates the EP issue `[EP-FX-0001] …`. Human Owner applies **`ep-authorized`** (AP-0).
-2. **S1 Specification** — Spec Analyst writes `docs/specs/EP-FX-0001/fx-api.md` (draft) in a PR; Human Owner changes `status: approved` and merges (AP-1).
-3. **S2 Architecture** — Solution Architect: architecture, OpenAPI contract, ADR; PR; AP-2.
+0. **Charter** — Documentation Engineer commits the Human Owner's Charter on `charter/project-charter` and opens PR `charter: …`. Human Owner sets `status: approved` in the file (commit in the PR), approves the PR, merges.
+1. **S0 Intake** — Human Owner opens a Request issue (form *Request*). Orchestrator session registers it (SK-01), creates the EP issue `[EP-FX-0001] …`. Human Owner answers open questions on the EP issue and applies **`ep-authorized`** (AP-0).
+2. **S1 Specification** — Spec Analyst writes `docs/specs/EP-FX-0001/fx-api.md` (`status: draft`) on `ep-0001/spec-fx-api`, opens PR `[EP-FX-0001] spec: …` with `EP: #n`. Human Owner sets `status: approved`, approves, merges (AP-1).
+3. **S2 Architecture** — Solution Architect: architecture, OpenAPI contract, ADR on `ep-0001/arch-fx-api`, PR `[EP-FX-0001] arch: …`; same approval (AP-2).
 4. **S3 Planning** — Orchestrator creates task issues `[EP-FX-0001][TASK-0001] …` with `state:READY`.
 5. **S4 Implementation** — Developer on `ep-0001/task-0001-<slug>`, Self-Test Report, PR with `EP: #n` / `Task: #m`.
 6. **S5–S6 Gates** — seven checks run; Human Owner runs **factory-qa** (`independent-qa`, then `security-reviewer`); `factory/qa-decision` and `factory/security` turn OPEN only with published evidence.
