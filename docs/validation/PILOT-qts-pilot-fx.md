@@ -30,4 +30,24 @@
 
 ## Phase 2 — First Engineering Package
 
-Pending.
+### Log (20 December 2026, UTC+07:00)
+
+| Step | Result | Evidence |
+|---|---|---|
+| Keys | App private keys moved to `~/.config/labfactory/keys/` (0600); duplicate `labfactory-sync` key revoked on GitHub | Human Owner |
+| S0 | Request issue #2 opened (form *Request*); Orchestrator session as ID-DEV via `agent_session.sh` created the EP issue `[EP-FX-0001]` with `state:TRIAGED` and 8 clarification questions; Human Owner answered Q1–Q8 as an issue comment | issues #2, EP issue |
+| S0 | Hook HK blocked `gh auth` in the agent session; Orchestrator did not work around it | session transcript |
+| S0 | Orchestrator escalated: no approved Project Charter in `docs/charter/` | EP issue |
+
+### Defects found in the factory
+
+| ID | Defect | Impact | Disposition |
+|---|---|---|---|
+| F-05 | The gatekeeper (`factory/pr-hygiene`) knows only two PR classes: FCP distribution by ID-SYNC and task PRs (EP authorised, task READY, approved spec link, Self-Test Report). R-MAIN has no bypass actor. A Human Owner PR that adds the Project Charter (LAB-09 §09.4.5) therefore cannot pass; the same is expected for the S1 specification PR, which cannot link to an approved specification that it is itself approving | Charter → EP → spec cannot enter `main` through the gates (circular dependency) | Human Owner decision (20 Dec 2026): pause Phase 2 at S0 and fix the factory first (FCP 0.2.1, ADR-0004 accepted). The temporary-bypass deviation D-01 was considered and **not used**; the Charter will enter `main` as a lifecycle document PR |
+| F-06 | `tools/github/agent_session.sh` is not re-runnable: the first run leaves two values for `credential.https://github.com.helper` (empty reset + `!gh auth git-credential`); the second run fails at `git config credential.https://github.com.helper ""` with "cannot overwrite multiple values with a single value" | Every second agent session in the same clone fails to start | Workaround: `git config --unset-all credential.https://github.com.helper` before each run. Fix for FCP 0.2.1: use `--replace-all` for the reset line |
+| F-07 | `spec-analyst` agent has `disallowedTools: Bash`: it can write the specification file but cannot create a branch, commit, push, or read GitHub issues (`gh`). PILOT_RUNBOOK S1 expects it to deliver the specification in a PR | S1 cannot be completed by the Spec Analyst alone | FCP 0.2.1 (ADR-0004 §3): define who commits S1/S2 deliverables (e.g. Orchestrator hand-off, or a restricted git/gh allowance for spec-analyst and solution-architect) |
+| F-08 | Branch convention A-01 (`ep-NNNN/task-NNNN-<slug>`, enforced by `deliverable_check.py` and the gatekeeper) requires a TASK-ID, but task issues are created only at S3 (Planning), after S1/S2 | Specification and architecture work has no valid branch name | FCP 0.2.1 (ADR-0004 §1): branch class for S1/S2 deliverables (e.g. `ep-NNNN/spec-<slug>`, `ep-NNNN/arch-<slug>`) together with the F-05 PR class |
+
+### Status
+
+Paused at S0 (EP-FX-0001 `state:TRIAGED`, Q1–Q8 answered, Charter drafted in `docs/charter/PROJECT_CHARTER.md`, not committed). Resume at S0 → AP-0 after FCP 0.2.1 is adopted.
