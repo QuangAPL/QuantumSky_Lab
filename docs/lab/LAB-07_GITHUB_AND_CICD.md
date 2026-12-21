@@ -2,7 +2,7 @@
 
 **Document Type:** Engineering Factory Technical Enforcement Specification  
 **Document ID:** LAB-07  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** BASELINE SPECIFICATION FOR APPROVAL – implementation pending  
 **Owner:** QuangAPL (Human Owner)  
 **Date:** 19 December 2026  
@@ -465,7 +465,7 @@ The `main` branch must have a protected ruleset with the following requirements:
 1. Pull request required for changes.
 2. At least one approval required.
 3. Approval must come from the Human Owner. This is enforced by requiring code-owner review with a CODEOWNERS rule that assigns **all paths** (`*`) to the Human Owner (07.4.5). A required approval count alone is insufficient, because any collaborator with write access could approve.
-4. Stale approvals must be dismissed when new commits are pushed.
+4. Stale approvals must be dismissed when new commits are pushed. Approval of the most recent push by someone other than its author is **not** required (`require_last_push_approval: false`, ADR-0004): with a single Human Owner it only prevented him from approving after his own edit, while any later push still dismisses his approval.
 5. Required CODEOWNERS review must be satisfied.
 6. Required status checks from Section 07.6 must pass, each pinned to **GitHub Actions** as its expected source, so that a status with the same name from any other source does not satisfy the rule.
 7. Force pushes are blocked.
@@ -598,6 +598,8 @@ Every implementation pull request must be traceable to:
 - The required verification evidence.
 
 A pull request that cannot be associated with an authorized task must not progress.
+
+Lifecycle document pull requests (Project Charter on `charter/<slug>`, specification on `ep-NNNN/spec-<slug>`, architecture on `ep-NNNN/arch-<slug>`) have no task and no Self-Test Report. They are recognised only when every changed path is in the document area of their class, are authored by the development identity, and are traced to the EP (AP-0) and, for architecture, to the approved specification (ADR-0004).
 
 Verification rules for `factory/pr-hygiene`:
 
@@ -1809,6 +1811,7 @@ The approved LAB-07 baseline becomes the input for LAB-08 Factory Validation.
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 19 Dec 2026 | Initial baseline. |
+| 1.1 | 21 Dec 2026 | ADR-0004 (lifecycle document pull requests): R-MAIN `require_last_push_approval: false`; traceability of lifecycle document pull requests (07.5.2) |
 
 **END OF LAB-07 – GITHUB AND CI/CD SPECIFICATION**
 

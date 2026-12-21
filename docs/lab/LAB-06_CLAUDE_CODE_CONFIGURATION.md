@@ -2,7 +2,7 @@
 
 **Document Type:** Engineering Factory Configuration Specification  
 **Document ID:** LAB-06  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** BASELINE FOR APPROVAL  
 **Owner:** QuangAPL  
 **Repository:** QuantumSky_Lab  
@@ -321,14 +321,14 @@ Enforcement therefore uses settings-level hooks keyed on `agent_type` (Section 0
 | ID | `name` (role-id) | `tools` | `disallowedTools` | Write scope (enforced by HK-03) | Preloaded skills | GitHub identity |
 |---|---|---|---|---|---|---|
 | AG-01 | `orchestrator` | Read, Grep, Glob, Bash, Write, Agent | Edit, NotebookEdit | `docs/plans/**` | SK-01, SK-02, SK-04 | dev identity (issues and comments only) |
-| AG-02 | `spec-analyst` | Read, Grep, Glob, Write, Edit | Bash, NotebookEdit | `docs/specs/**` (draft status only) | SK-03, SK-04 | dev identity |
-| AG-03 | `solution-architect` | Read, Grep, Glob, Write, Edit | NotebookEdit | `docs/architecture/**`, `docs/adr/**` | SK-05 | dev identity |
+| AG-02 | `spec-analyst` | Read, Grep, Glob, Write, Edit, Bash (HK-02 allowlist) | NotebookEdit | `docs/specs/**` (draft status only) | SK-03, SK-04 | dev identity |
+| AG-03 | `solution-architect` | Read, Grep, Glob, Write, Edit, Bash (HK-02 allowlist) | NotebookEdit | `docs/architecture/**`, `docs/adr/**` | SK-05 | dev identity |
 | AG-04 | `developer` | Read, Grep, Glob, Edit, Write, Bash | — | `src/**`, unit tests under `tests/unit/**`, `docs/selftest/**` | SK-06, SK-07, SK-08 | dev identity |
 | AG-05 | `test-engineer` | Read, Grep, Glob, Edit, Write, Bash | — | `tests/**` except `tests/unit/**`, `docs/test/**` | SK-09 | dev identity |
 | AG-06 | `independent-qa` | Read, Grep, Glob, Bash, Write | Edit, NotebookEdit | `.evidence-out/**` only | SK-10, SK-11, SK-12 | **QA identity** |
 | AG-07 | `security-reviewer` | Read, Grep, Glob, Bash, Write | Edit, NotebookEdit | `.evidence-out/**` only | SK-13 | **QA identity** |
 | AG-08 | `release-manager` | Read, Grep, Glob, Bash, Write, Edit | NotebookEdit | `docs/releases/**`, `CHANGELOG.md` | SK-14, SK-08 | dev identity (no deploy rights) |
-| AG-09 | `documentation-engineer` | Read, Grep, Glob, Write, Edit | Bash, NotebookEdit | `docs/**` except `docs/specs/**`, `docs/architecture/**`, `docs/adr/**`, `docs/governance/**` | SK-15 | dev identity |
+| AG-09 | `documentation-engineer` | Read, Grep, Glob, Write, Edit, Bash (HK-02 allowlist) | NotebookEdit | `docs/**` except `docs/specs/**`, `docs/architecture/**`, `docs/adr/**`, `docs/governance/**` | SK-15 | dev identity |
 
 When a session has no `agent_type` (no `--agent` given), hooks apply the **orchestrator** profile. This is the fail-safe default.
 
@@ -590,8 +590,8 @@ Hook input includes `tool_name`, `tool_input`, and, inside a subagent or an `--a
 | ID | Event | Script | Function | Failure mode |
 |---|---|---|---|---|
 | HK-01 | SessionStart | `session_guard.py` | Records role, branch, head SHA, FCP version in the audit log. Warns if the branch is a protected branch. For `independent-qa` / `security-reviewer`, verifies the detached HEAD equals the task SHA and writes a `QA_CONTEXT_INVALID` marker if not. | Advisory (SessionStart cannot block tool use); the marker makes HK-02/HK-03 deny all tools in that session |
-| HK-02 | PreToolUse (Bash) | `guard_bash.py` | All roles: block force push, push to protected branches, `gh pr merge/review`, `gh release`, `gh workflow run`, Git identity changes, `--no-verify`, reads of secret files, piping downloads into a shell. QA/Security: block `git commit`, `git push`, `git reset`, `git checkout` (other than the task SHA), and package installs. | `onFailure: block` |
-| HK-03 | PreToolUse (Edit, Write, NotebookEdit) | `guard_paths.py` | Enforces the write-scope matrix of Section 06.4.3 by `agent_type` (default: orchestrator). Always denies governed paths. | `onFailure: block` |
+| HK-02 | PreToolUse (Bash) | `guard_bash.py` | All roles: block force push, push to protected branches, `gh pr merge/review`, `gh release`, `gh workflow run`, Git identity changes, `--no-verify`, reads of secret files, piping downloads into a shell. QA/Security: block `git commit`, `git push`, `git reset`, `git checkout` (other than the task SHA), and package installs. Spec Analyst, Solution Architect, Documentation Engineer: allowlist only — read-only inspection; branch, `add`, `commit`, `push` on the role's own branch class; `gh issue view|list|comment`, `gh pr create|view|list|checks|status|diff`; no shell writes, command substitution, wrappers, or nested shells (ADR-0004 §3). | `onFailure: block` |
+| HK-03 | PreToolUse (Edit, Write, NotebookEdit) | `guard_paths.py` | Enforces the write-scope matrix of Section 06.4.3 by `agent_type` (default: orchestrator). Always denies governed paths. Denies any write to an approvable document (`docs/specs/**`, `docs/architecture/**`, `docs/adr/**`, `docs/charter/**`) that is or would become `status: approved`. | `onFailure: block` |
 | HK-04 | PostToolUse (Edit, Write) | `post_edit_check.py` | Runs the formatter and fast lint on changed files and returns findings to Claude. | Advisory |
 | HK-05 | SubagentStop | `deliverable_check.py` | For `developer`: checks that the Self-Test Report for the task exists with all four sections; for `independent-qa`: checks that the evidence manifest exists. Returns missing items so the agent continues. | Advisory (`onFailure` has no effect on SubagentStop). Mandatory enforcement is `factory/self-test` and `factory/qa-decision` (B). |
 | HK-06 | ConfigChange, SessionEnd | `audit_event.py` | Appends an audit record (JSON lines) to `.claude/logs/`. CI uploads the logs. | Advisory (audit) |
@@ -1034,6 +1034,7 @@ LAB-06 is complete when the configuration architecture, rules, agents, skills, s
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 19 Dec 2026 | Initial baseline. |
+| 1.1 | 21 Dec 2026 | ADR-0004 (lifecycle document pull requests): Bash with the HK-02 allowlist for AG-02, AG-03, AG-09; `docs/charter/**` approvable under HK-03 |
 
 **END OF LAB-06**
 

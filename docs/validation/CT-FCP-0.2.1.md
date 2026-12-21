@@ -4,7 +4,7 @@
 |---|---|
 | FCP | 0.2.1 (draft, ADR-0004) |
 | Date | 20 December 2026 |
-| Scope | Hook level (Layer A+ code) and tool tests. Live Claude Code run, CT-20 rollback, and security review are **pending** |
+| Scope | Hook level (Layer A+ code), tool tests, CT-20 rollback. Live Claude Code run and security review are **pending** |
 
 ## Tool tests
 
@@ -89,8 +89,25 @@
 
 72/72 hook-level scenarios passed (sandbox HEAD 97ae48f4be93)
 
+## CT-20 Rollback (21 December 2026)
+
+Throwaway project (bootstrap, project files `src/app.py` and an approved `docs/specs/EP-CT-0001/spec.md`), driven with `tools/factory-sync/factory_sync.py`. Each step was merged into `main` and its `factory/fcp-<version>` branch deleted, as after a merged FCP pull request.
+
+| Step | Action | Expected | Observed | Result |
+|---|---|---|---|---|
+| 1 | `adopt --fcp main --allow-unreleased --commit` | lock 0.2.1 | lock 0.2.1, 68 factory-owned files | PASS |
+| 1a | `verify` on the draft | BLOCKED (draft not released) | BLOCKED: "FCP 0.2.1 at 1304f83b264a is not a released version" | PASS |
+| 2 | `upgrade --commit` with an uncommitted project file | refused, nothing changed | refused: "working tree is not clean … (nothing was changed)"; lock still 0.2.1 | PASS (after F-10 fix) |
+| 3 | `upgrade --fcp 0af70b2 --commit` (0.2.1 → 0.2.0) | lock 0.2.0, verify OPEN | lock 0.2.0, 8 factory files differ from 0.2.1, `verify` OPEN | PASS |
+| 4 | `upgrade --fcp main --allow-unreleased --commit` (0.2.0 → 0.2.1) | lock 0.2.1, files identical to step 1 | lock 0.2.1; `.claude/**` and `CLAUDE.md` byte-identical to step 1 | PASS |
+| 5 | Project files after the round trip | unchanged | `src/app.py` and `status: approved` spec unchanged; working tree clean | PASS |
+
+`verify` at step 4 is BLOCKED for the same reason as 1a; repeat step 4 against the release commit when FCP 0.2.1 is released.
+
+**Finding F-10 (fixed).** The first run failed at step 4: `factory/fcp-0.2.1` still existed from step 1, so `git switch -c` failed *after* the files had been replaced, leaving the project half-upgraded and uncommitted. `factory-sync adopt|upgrade --commit` now checks before changing any file that the working tree is clean and that `factory/fcp-<version>` exists neither locally nor on `origin`, and stops with "nothing was changed". Tests: `test_sync_commit_refused_when_branch_exists`, `test_sync_commit_refused_on_dirty_tree`.
+
 ## Pending before release
 
-1. Live run (`tests/config/RUNBOOK.md`) with Claude Code for the three document roles: spec-analyst, solution-architect, documentation-engineer start with Bash, commit on their own branch class, and are refused outside it.
-2. CT-20 rollback (0.2.1 → 0.2.0 → 0.2.1) with `factory-sync upgrade`.
+1. Live run with Claude Code for the three document roles: `tests/config/RUNBOOK.md` §6, scenarios L-01 … L-15. All 19 tool calls of those scenarios were pre-checked at hook level on 21 December 2026 (19/19 as expected); the live run proves that Claude Code loads the agents with Bash and calls the hooks.
+2. ~~CT-20 rollback~~ done 21 December 2026 (above); repeat step 4 against the release commit.
 3. Security review SEC-FCP-0.2.1, focus: HK-02 allowlist (quote-aware parsing, command substitution, redirects), `pull_request_review` trigger, R-MAIN `require_last_push_approval: false`.

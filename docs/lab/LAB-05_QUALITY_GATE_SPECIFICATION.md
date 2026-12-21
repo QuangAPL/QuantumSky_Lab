@@ -2,7 +2,7 @@
 
 **Document Type:** Quality Assurance & Engineering Control Specification  
 **Document ID:** LAB-05  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Baseline Specification  
 **Owner:** QuangAPL  
 **Date:** 19 December 2026  
@@ -371,6 +371,8 @@ LAB-05 defines the quality conditions applied at relevant checkpoints.
 | QG-08 | GATE 08 | AP-7 |
 | QG-09 | GATE 09 | AP-8 |
 | QG-10 | GATE 10 | — |
+
+**Recording AP-1 and AP-2 (ADR-0004).** A specification or architecture document is approved when its front matter has `status: approved`, set by the Human Owner, and the Human Owner's latest decisive review of the pull request is APPROVED for the head commit. `factory/pr-hygiene` checks both; `factory/self-test` and `factory/qa-decision` are NOT APPLICABLE to these document pull requests. Agents cannot set or edit `status: approved` (HK-03).
 
 ### 3. Gate Dependencies
 
@@ -2088,6 +2090,7 @@ LAB-05 is complete only when the organization can answer the following questions
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 19 Dec 2026 | Initial baseline. |
+| 1.1 | 21 Dec 2026 | ADR-0004 (lifecycle document pull requests): AP-1/AP-2 recording rule |
 
 **END OF LAB-05**
 

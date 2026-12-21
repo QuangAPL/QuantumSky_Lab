@@ -60,6 +60,10 @@ def git(cwd, *args, **kw):
     return sh(cwd, "git", *args, **kw).stdout.strip()
 
 
+GIT_ID = {"GIT_AUTHOR_NAME": "Owner", "GIT_AUTHOR_EMAIL": "owner@example.invalid",
+          "GIT_COMMITTER_NAME": "Owner", "GIT_COMMITTER_EMAIL": "owner@example.invalid"}
+
+
 def jload(path):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
@@ -206,6 +210,26 @@ class FactoryToolsTest(unittest.TestCase):
         p = sh(ROOT, sys.executable, SYNC, "adopt", other, "--fcp", draft, check=False)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("not a released version", p.stderr)
+
+    def test_sync_commit_refused_when_branch_exists(self):
+        # CT-20 finding F-10: refuse before any file changes
+        other = os.path.join(self.tmp, "other-branch")
+        sh(ROOT, sys.executable, SYNC, "bootstrap", other, "--name", "Other", "--commit", env=GIT_ID)
+        git(other, "branch", "factory/fcp-" + FCP_VERSION)
+        p = sh(ROOT, sys.executable, SYNC, "adopt", other, "--fcp", FCP_COMMIT, "--commit", check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("already exists", p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(other, ".claude/factory.lock")))
+        self.assertEqual(git(other, "status", "--porcelain"), "")
+
+    def test_sync_commit_refused_on_dirty_tree(self):
+        other = os.path.join(self.tmp, "other-dirty")
+        sh(ROOT, sys.executable, SYNC, "bootstrap", other, "--name", "Other", "--commit", env=GIT_ID)
+        write(os.path.join(other, "src/wip.py"), "x = 1\n")
+        p = sh(ROOT, sys.executable, SYNC, "adopt", other, "--fcp", FCP_COMMIT, "--commit", check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("not clean", p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(other, ".claude/factory.lock")))
 
     def test_sync_adopt_twice_refused(self):
         p = sh(ROOT, sys.executable, SYNC, "adopt", self.p.dir, check=False)

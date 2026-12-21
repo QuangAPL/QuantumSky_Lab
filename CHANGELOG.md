@@ -37,7 +37,10 @@ Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot
 - R-06 Git Workflow: branch and title forms for lifecycle documents.
 - `tools/github/agent_session.sh` is re-runnable (F-06).
 - Tests: tool tests 64/64 (+7), hook-level suite 72/72 (+28, CT-21).
-- Pending before release: live CT run (Claude Code), CT-20 rollback, security review SEC-FCP-0.2.1, LAB-04/05/06/07/09 revision records.
+- `factory-sync adopt|upgrade --commit` refuses, before changing any file, a dirty working tree or an existing `factory/fcp-<version>` branch (CT-20 finding F-10); `make_sandbox.py` rejects option-like arguments. Tool tests 66/66.
+- CT-20 rollback 0.2.1 → 0.2.0 → 0.2.1 passed (21 December 2026); live runbook §6 for the document roles (CT-21L, 19 scenarios pre-checked at hook level).
+- LAB-04, LAB-05, LAB-06, LAB-07, LAB-09 at version 1.1 with ADR-0004 applied and revision records.
+- Pending before release: live CT run (Claude Code, runbook §6), security review SEC-FCP-0.2.1.
 
 ## [FCP 0.2.0] — 19 December 2026
 

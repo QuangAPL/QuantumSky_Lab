@@ -189,6 +189,18 @@ def install(proj, rel, previous_lock=None):
     return removed
 
 
+def precheck_commit(proj, rel):
+    """Refuse --commit before any file changes (CT-20 finding F-10): the working tree must be
+    clean, and the branch factory/fcp-<version> (ADR-0003) must not exist locally or on origin."""
+    if git(proj, "status", "--porcelain"):
+        die("working tree is not clean; commit or remove the changes first (nothing was changed)")
+    branch = "factory/fcp-%s" % rel.version
+    for ref in ("refs/heads/" + branch, "refs/remotes/origin/" + branch):
+        if git(proj, "rev-parse", "--verify", "--quiet", ref, check=False):
+            die("branch %s already exists (%s); delete it after its pull request is merged or closed, "
+                "then run again (nothing was changed)" % (branch, ref))
+
+
 def commit_branch(proj, rel, verb):
     branch = "factory/fcp-%s" % rel.version
     git(proj, "switch", "-q", "-c", branch)
@@ -210,6 +222,8 @@ def cmd_adopt(a):
         die("project already adopted an FCP - use upgrade")
     require_template(proj)
     rel = load_release(a.fcp, a.allow_unreleased)
+    if a.commit:
+        precheck_commit(proj, rel)
     install(proj, rel)
     print("adopted FCP %s (%s): %d factory-owned files" % (rel.version, rel.commit[:12], len(rel.files)))
     if a.commit:
@@ -223,6 +237,8 @@ def cmd_upgrade(a):
     if rel.commit == lock.get("source_commit"):
         print("already on FCP %s (%s)" % (rel.version, rel.commit[:12]))
         return
+    if a.commit:
+        precheck_commit(proj, rel)
     removed = install(proj, rel, lock)
     print("upgraded FCP %s -> %s; removed %d obsolete files" % (lock.get("fcp_version"), rel.version, len(removed)))
     if a.commit:

@@ -3,7 +3,7 @@
 This folder is the **single source of truth** for factory policy and specifications.
 Other folders implement these documents; they must not restate them.
 
-All documents in this folder form the **initial baseline** (version 1.0, 19 December 2026) of the factory specification set. The Project Onboarding Kit specification is at version 0.1 until its pilot is complete.
+All documents in this folder form the **initial baseline** (version 1.0, 19 December 2026) of the factory specification set. LAB-04, LAB-05, LAB-06, LAB-07 and LAB-09 are at version 1.1 (21 December 2026, ADR-0004). The Project Onboarding Kit specification is at version 0.1 until its pilot is complete.
 
 ## Document Register
 

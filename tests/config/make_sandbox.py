@@ -51,6 +51,9 @@ def render_settings(dest):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1].startswith("-"):
+        sys.stderr.write(__doc__)
+        sys.exit(2)
     dest = os.path.realpath(os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/Projects/qts-ct-sandbox"))
     if os.path.exists(dest):
         sys.exit("refusing to overwrite existing path: %s" % dest)

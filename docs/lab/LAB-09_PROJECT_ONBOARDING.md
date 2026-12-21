@@ -2,7 +2,7 @@
 
 **Document Type:** Engineering Factory Project Onboarding Specification  
 **Document ID:** LAB-09  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** BASELINE SPECIFICATION FOR APPROVAL – implementation pending  
 **Owner:** QuangAPL (Human Owner)  
 **Repository:** QuantumSky_Lab  
@@ -347,7 +347,7 @@ The initial project documentation structure must provide locations for:
 
 The Project Baseline must be reviewed and accepted by the responsible human authority before the project is declared ready for engineering execution.
 
-Approval must be recorded and traceable. The Project Charter and baseline are committed to `docs/charter/` through a pull request approved by the Human Owner; that approval is the record.
+Approval must be recorded and traceable. The Project Charter and baseline are committed to `docs/charter/` through a lifecycle document pull request (ADR-0004): the Documentation Engineer commits the Human Owner's text on `charter/<slug>` and opens the pull request as the development identity; the Human Owner sets `status: approved` and approves the pull request by review. That review at the head commit is the record.
 
 ---
 
@@ -1222,6 +1222,7 @@ LAB-09 is implemented by the **Project Onboarding Kit**, maintained in the facto
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 19 Dec 2026 | Initial baseline. |
+| 1.1 | 21 Dec 2026 | ADR-0004 (lifecycle document pull requests): Project Charter through a document pull request (09.4.5) |
 
 **END OF LAB-09**
 

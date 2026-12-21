@@ -2,7 +2,7 @@
 
 **Document Type:** Engineering Process & Lifecycle Specification  
 **Document ID:** LAB-04  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Baseline Specification  
 **Owner:** QuangAPL  
 **Date:** 19 December 2026  
@@ -407,6 +407,8 @@ S1 may be completed when:
 
 Unapproved material scope or requirement changes must not silently enter implementation.
 
+The specification reaches `main` through a lifecycle document pull request (ADR-0004): the Spec Analyst commits it on `ep-NNNN/spec-<slug>` and opens `[<EP-ID>] spec: <summary>` as the development identity, after AP-0. The approval (AP-1) is recorded by the Human Owner setting `status: approved` in the document and approving the pull request by review at its head commit.
+
 ### 3. S2 – SOLUTION DESIGN & ARCHITECTURE
 
 **Objective**
@@ -480,6 +482,8 @@ S2 may be completed when:
 5.  Design dependencies are identified.
 
 6.  Required architecture review and approval have been completed.
+
+The architecture reaches `main` through a lifecycle document pull request (ADR-0004): the Solution Architect commits it on `ep-NNNN/arch-<slug>` and opens `[<EP-ID>] arch: <summary>` once the specification is approved on the base branch. AP-2 is recorded as for AP-1.
 
 Critical architectural decisions reserved for the Human Owner must receive explicit authorization.
 
@@ -2126,6 +2130,7 @@ LAB-04 is complete only when the organization can answer the following questions
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 19 Dec 2026 | Initial baseline. |
+| 1.1 | 21 Dec 2026 | ADR-0004 (lifecycle document pull requests): S1 and S2 deliverables reach `main` through document pull requests; AP-1/AP-2 recorded by `status: approved` and the Human Owner's review |
 
 **END OF LAB-04**
 
