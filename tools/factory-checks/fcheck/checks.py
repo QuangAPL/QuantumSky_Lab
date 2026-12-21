@@ -11,7 +11,7 @@ import os
 import re
 
 from . import evidence as ev
-from .common import (ROLES, InputError, Result, changed_paths, exists_at, front_matter, git,
+from .common import (ROLES, InputError, Result, canonical_status, changed_paths, glob_match, exists_at, front_matter, git,
                      identity_matches, is_ancestor, load_json_file, load_json_text, load_yaml, match_any,
                      merge_base, numstat, pr_commits, show, trailers)
 from .fcp import (GENERATED_SETTINGS, IMPORT_LINE, LOCK_PATH, FCPRelease, check_project_settings,
@@ -20,6 +20,7 @@ from .fcp import (GENERATED_SETTINGS, IMPORT_LINE, LOCK_PATH, FCPRelease, check_
 BRANCH_RE = re.compile(r"^ep-([0-9]{4})/task-([0-9]{4})-[a-z0-9-]+$")
 TITLE_RE = re.compile(r"^\[(EP-[A-Z0-9]+(?:-[A-Z0-9]+)*-([0-9]{4}))\]\[(TASK-([0-9]{4}))\]\s+\S")
 SPEC_LINK_RE = re.compile(r"(docs/specs/[A-Za-z0-9._/-]+\.md)")
+LIFECYCLE_AREAS = ("docs/specs/**", "docs/architecture/**", "docs/adr/**", "docs/charter/**")
 SIZE_THRESHOLD = 400
 EXECUTABLE_STATES = ("READY", "IN_PROGRESS")
 SYNC_BRANCH_RE = re.compile(r"^factory/fcp-[0-9]+\.[0-9]+\.[0-9]+$")
@@ -181,23 +182,30 @@ def doc_hygiene(ctx, kind, r):
     if kind == "arch" and ep_id:
         listing = git(ctx.repo, "ls-tree", "-r", "--name-only", ctx.base, "docs/specs/%s" % ep_id)
         specs = [p for p in listing.splitlines() if p.endswith(".md")]
-        approved = [p for p in specs if str(front_matter(show(ctx.repo, ctx.base, p, required=False) or "")
-                                            .get("status", "")).lower() == "approved"]
+        approved = [p for p in specs
+                    if canonical_status(show(ctx.repo, ctx.base, p, required=False) or "") == "approved"]
         if not approved:
             r.miss("MISSING approved specification for %s on the base branch (AP-1 precedes AP-2)" % ep_id)
 
     # Every changed document must be approved at the head (status set by the Human Owner).
     for path in changed_paths(ctx.repo, ctx.base, ctx.head):
+        if os.path.basename(path).lower().startswith(".git"):
+            r.error("INVALID %s: Git control files (.gitattributes, .gitignore, .gitmodules) are not "
+                    "lifecycle documents (SEC-FCP-0.2.1 V-02)" % path)
+            continue
         if not path.endswith(".md"):
             continue
         text = show(ctx.repo, ctx.head, path, required=False)
         if text is None:
             r.error("INVALID deletion of %s: lifecycle documents change only through a change request (SK-04)" % path)
             continue
-        status = str(front_matter(text).get("status", "")).lower()
-        if status != "approved":
+        status = canonical_status(text)
+        if status is None:
+            r.error("INVALID front matter in %s: use the canonical form '---' / 'status: <word>' / 'key: value' "
+                    "lines / '---' (SEC-FCP-0.2.1 V-01)" % path)
+        elif status != "approved":
             r.miss("BLOCKED – awaiting %s: the Human Owner sets 'status: approved' in %s (now %r)"
-                   % (ap, path, status or "none"))
+                   % (ap, path, status))
 
     state, commit = _owner_review(ctx)
     if state is None and ctx.pr.get("reviews") is None:
@@ -304,14 +312,25 @@ def pr_hygiene(ctx):
     specs = sorted(set(SPEC_LINK_RE.findall(body)))
     if not specs:
         r.miss("MISSING link to the approved specification (docs/specs/...md)")
+    # Lifecycle documents change only through a document PR approved by the Human Owner (ADR-0004);
+    # a task PR may not touch them (SEC-FCP-0.2.1 W-01).
+    for path in changed_paths(ctx.repo, ctx.base, ctx.head):
+        if any(glob_match(path.casefold(), a) for a in LIFECYCLE_AREAS) or \
+                os.path.basename(path).casefold() in (".gitattributes", ".gitmodules"):
+            r.error("INVALID %s: a task pull request may not change lifecycle documents or Git control files; "
+                    "use a document pull request (ADR-0004) or a change request (SK-04)" % path)
     for spec in specs:
+        if ep_id and not spec.startswith("docs/specs/%s/" % ep_id):
+            r.error("INVALID specification link %s: the specification of %s is under docs/specs/%s/ "
+                    "(SEC-FCP-0.2.1 W-05)" % (spec, ep_id, ep_id))
         text = show(ctx.repo, ctx.base, spec, required=False)
         if text is None:
             r.error("INVALID specification link %s: not on the base branch" % spec)
             continue
-        status = str(front_matter(text).get("status", "")).lower()
+        status = canonical_status(text)
         if status != "approved":
-            r.error("INVALID specification %s: status %r on the base branch, not 'approved' (AP-1)" % (spec, status))
+            r.error("INVALID specification %s: status %r on the base branch, not 'approved' in canonical front "
+                    "matter (AP-1)" % (spec, status))
     if not sections.get("Scope"):
         r.miss("MISSING scope statement (## Scope)")
     if ep_id and task_id and ("docs/selftest/%s/%s.md" % (ep_id, task_id)) not in body:

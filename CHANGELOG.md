@@ -40,7 +40,9 @@ Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot
 - `factory-sync adopt|upgrade --commit` refuses, before changing any file, a dirty working tree or an existing `factory/fcp-<version>` branch (CT-20 finding F-10); `make_sandbox.py` rejects option-like arguments. Tool tests 66/66.
 - CT-20 rollback 0.2.1 → 0.2.0 → 0.2.1 passed (21 December 2026); live runbook §6 for the document roles (CT-21L, 19 scenarios pre-checked at hook level).
 - LAB-04, LAB-05, LAB-06, LAB-07, LAB-09 at version 1.1 with ADR-0004 applied and revision records.
-- Pending before release: live CT run (Claude Code, runbook §6), security review SEC-FCP-0.2.1.
+- Security review SEC-FCP-0.2.1, six independent rounds (`docs/validation/SEC-FCP-0.2.1*.md`). Resulting changes: document roles run only git/gh workflow commands under a strict grammar and read files with Read/Grep/Glob; HK-03 matches paths case-insensitively, governs Git control files, judges the exact resulting text, and accepts lifecycle documents only with canonical front matter that is not approved; the gatekeeper reads status only from canonical front matter, refuses lifecycle documents and Git control files in task PRs, and requires the PR's own EP specification; more Read deny rules; `MultiEdit` covered by HK-03. Hook-level suite 185/185, tool tests 68/68.
+- Migration: lifecycle documents must use canonical front matter (`---`, `status: <word>` and `key: value` lines with plain values, `---`) before a project's next task PR.
+- Pending before release: live CT run (Claude Code, runbook §6); independent review of the fixes made after round 6 (OI-1); Human Owner release decision.
 
 ## [FCP 0.2.0] — 19 December 2026
 

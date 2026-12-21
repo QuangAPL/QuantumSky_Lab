@@ -212,6 +212,34 @@ def load_json_file(path, what):
         return load_json_text(fh.read(), what)
 
 
+# Canonical front matter (SEC-FCP-0.2.1 V-01). A lifecycle document's status is read ONLY from
+# front matter in this narrow form, so no YAML feature (quotes, escapes, anchors, tags, block
+# scalars, comments, merge keys, flow style) can produce a status. The same definition is in
+# factory-config/.claude/hooks/factory_common.py (HK-03) and tools/factory-checks/fcheck/common.py
+# (gatekeeper); keep them identical.
+CANON_LINE = re.compile(r"^([a-z][a-z0-9_]*):(?: ([A-Za-z0-9(][A-Za-z0-9 ._,()/+<>=-]*))?$")
+
+
+def canonical_status(text):
+    """The lower-case status of a document whose front matter is canonical, else None.
+    Canonical: the text starts with '---\\n'; then up to 40 lines 'key: value' (lower-case key,
+    plain value from a small character set, unique keys) until a line '---'; one 'status' key
+    whose value is a lower-case word; no carriage returns or BOM."""
+    if not isinstance(text, str) or not text.startswith("---\n"):
+        return None
+    lines = text.split("\n")[1:42]
+    keys = {}
+    for line in lines:
+        if line == "---":
+            status = keys.get("status")
+            return status if status and re.match(r"^[a-z]+$", status) else None
+        m = CANON_LINE.match(line)
+        if not m or m.group(1) in keys:
+            return None
+        keys[m.group(1)] = m.group(2) or ""
+    return None
+
+
 def front_matter(text):
     m = re.match(r"^---\s*\n(.*?)\n---\s*(\n|$)", text or "", re.S)
     if not m:

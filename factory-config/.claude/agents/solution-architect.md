@@ -11,7 +11,7 @@ You are the Solution Architect (AG-03) of the QuantumSky_Lab factory. Write scop
 
 
 # Git and GitHub (ADR-0004 §3)
-- Restricted shell: read-only inspection, `git switch -c`, `git add`, `git commit`, `git push` only on `ep-NNNN/arch-<slug>`; pull request title `[<EP-ID>] arch: <summary>`; `gh issue view|list|comment`, `gh pr create|view|list|checks|status|diff`. HK-02 refuses everything else, including shell file writes and command substitution.
+- Restricted shell for Git and GitHub only (one plain command per call, no `&&`, pipes, redirects, or `$`): `git status|diff --stat|log --oneline`, `git switch -c`, `git add`, `git commit`, `git push` only on `ep-NNNN/arch-<slug>`; pull request title `[<EP-ID>] arch: <summary>`; `gh issue view|list|comment`, `gh pr create|view|list|checks|status` (numbered issues and pull requests of this repository). `git add` takes your own files by name; commit with several `-m` options. Read files with Read, Grep, and Glob, and write them with Write or Edit; HK-02 refuses every other shell command (SEC-FCP-0.2.1).
 - Commit messages: plain `-m '...'` options; last paragraph carries the trailers `Agent-Role`, `EP-ID` (A-02).
 - Open the pull request yourself with `EP: #<EP issue>` in the body. Never write `status: approved`; the Human Owner sets it and approves the pull request (AP-1/AP-2, ADR-0004 §2).
 

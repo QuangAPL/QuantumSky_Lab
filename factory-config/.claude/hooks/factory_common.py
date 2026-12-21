@@ -70,10 +70,34 @@ WRITE_SCOPE = {
 
 PROTECTED_BRANCHES = ("main", "master", "factory/evidence")
 
-APPROVED_STATUS = re.compile(
-    r"^\s*(status\s*:\s*approved\b|\|\s*status\s*\|\s*approved\b)",
-    re.IGNORECASE | re.MULTILINE,
-)
+
+
+# Canonical front matter (SEC-FCP-0.2.1 V-01). A lifecycle document's status is read ONLY from
+# front matter in this narrow form, so no YAML feature (quotes, escapes, anchors, tags, block
+# scalars, comments, merge keys, flow style) can produce a status. The same definition is in
+# factory-config/.claude/hooks/factory_common.py (HK-03) and tools/factory-checks/fcheck/common.py
+# (gatekeeper); keep them identical.
+CANON_LINE = re.compile(r"^([a-z][a-z0-9_]*):(?: ([A-Za-z0-9(][A-Za-z0-9 ._,()/+<>=-]*))?$")
+
+
+def canonical_status(text):
+    """The lower-case status of a document whose front matter is canonical, else None.
+    Canonical: the text starts with '---\\n'; then up to 40 lines 'key: value' (lower-case key,
+    plain value from a small character set, unique keys) until a line '---'; one 'status' key
+    whose value is a lower-case word; no carriage returns or BOM."""
+    if not isinstance(text, str) or not text.startswith("---\n"):
+        return None
+    lines = text.split("\n")[1:42]
+    keys = {}
+    for line in lines:
+        if line == "---":
+            status = keys.get("status")
+            return status if status and re.match(r"^[a-z]+$", status) else None
+        m = CANON_LINE.match(line)
+        if not m or m.group(1) in keys:
+            return None
+        keys[m.group(1)] = m.group(2) or ""
+    return None
 
 
 # ---------------------------------------------------------------- input / output
@@ -161,7 +185,9 @@ def rel_path(path, root):
 
 
 def match(rel, pattern):
-    """Glob match where a trailing '/**' covers the directory and everything below."""
+    """Glob match where a trailing '/**' covers the directory and everything below.
+    Case-insensitive: macOS file systems are, so docs/GOVERNANCE is docs/governance (SEC-FCP-0.2.1 U-01)."""
+    rel, pattern = rel.casefold(), pattern.casefold()
     if pattern.endswith("/**"):
         base = pattern[:-3]
         return rel == base or rel.startswith(base + "/")
@@ -172,20 +198,46 @@ def match_any(rel, patterns):
     return any(match(rel, p) for p in patterns)
 
 
+GIT_CONTROL = (".git", ".gitattributes", ".gitmodules")
+
+
 def is_governed(rel):
+    """Governed paths, plus Git control files at any depth: a .gitattributes can re-encode or
+    filter what is committed (SEC-FCP-0.2.1 V-02), a .git component is repository internals."""
+    parts = rel.casefold().split("/")
+    if any(x in GIT_CONTROL for x in parts):
+        return True
     return match_any(rel, GOVERNED)
 
 
-def is_approved_document(rel, root, new_content=None):
+def approvable_violation(rel, root, result):
+    """For a write to an approvable document: None if allowed, else the reason. The existing file
+    must be a canonical draft (not approved, not unreadable), and the resulting text must be a
+    canonical document whose status is not 'approved' (SEC-FCP-0.2.1 U-02, V-01, V-04, V-08)."""
     if not match_any(rel, APPROVABLE):
-        return False
-    if new_content and APPROVED_STATUS.search(new_content):
-        return True
+        return None
     try:
-        with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
-            return bool(APPROVED_STATUS.search(fh.read(20000)))
-    except OSError:
-        return False
+        with open(os.path.join(root, rel), encoding="utf-8", errors="strict", newline="") as fh:
+            current = fh.read()
+    except FileNotFoundError:
+        current = None
+    except (OSError, UnicodeDecodeError):
+        return "its current content cannot be read as UTF-8 text"
+    if current:
+        status = canonical_status(current)
+        if status is None:
+            return "its front matter is not in the canonical form, so its status cannot be verified"
+        if status == "approved":
+            return "it is approved; approved documents change only through a change request (SK-04)"
+    if result is None:
+        return "the result of the edit cannot be determined exactly"
+    status = canonical_status(result)
+    if status is None:
+        return ("the result has no canonical front matter: start with '---', then 'status: draft' and other "
+                "'key: value' lines with plain values, then '---'")
+    if status == "approved":
+        return "only the Human Owner sets 'status: approved' (AP-1, AP-2)"
+    return None
 
 
 def doc_branch_allowed(role, branch):

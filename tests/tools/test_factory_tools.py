@@ -268,6 +268,22 @@ class FactoryToolsTest(unittest.TestCase):
         pr = self.p.pr(body=self.p.pr()["body"].replace(SPEC, "docs/specs/EP-DEMO-0001/draft.md"))
         self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)), "not on the base branch")
 
+    def test_task_pr_may_not_change_lifecycle_documents(self):
+        # SEC-FCP-0.2.1 W-01: an approved spec rewritten in a task PR
+        self.p.task()
+        write(os.path.join(self.p.dir, SPEC), "---\nstatus: approved\nep_id: EP-DEMO-0001\n---\n# Rewritten\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "docs: tweak\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx()), "may not change lifecycle documents")
+
+    def test_task_pr_spec_of_another_ep(self):
+        # SEC-FCP-0.2.1 W-05
+        self.p.task()
+        pr = self.p.pr(ep={"id": "EP-DEMO-0002", "authorized_label_actor": POLICY["human_owner"]},
+                       task={"id": TASK, "ep_id": "EP-DEMO-0002", "state": "IN_PROGRESS"})
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx(pr=pr)), "the specification of EP-DEMO-0002")
+
     def test_pr_branch_title_trailers_ep_authorization(self):
         self.p.task(trailers=False)
         r = self.run_check("factory/pr-hygiene", self.p.ctx(pr=self.p.pr(

@@ -4,7 +4,7 @@
 |---|---|
 | FCP | 0.2.1 (draft, ADR-0004) |
 | Date | 20 December 2026 |
-| Scope | Hook level (Layer A+ code), tool tests, CT-20 rollback. Live Claude Code run and security review are **pending** |
+| Scope | Hook level (Layer A+ code), tool tests, CT-20 rollback, security review rounds 1–6 (SEC-FCP-0.2.1). Live Claude Code run **pending** |
 
 ## Tool tests
 
@@ -106,8 +106,12 @@ Throwaway project (bootstrap, project files `src/app.py` and an approved `docs/s
 
 **Finding F-10 (fixed).** The first run failed at step 4: `factory/fcp-0.2.1` still existed from step 1, so `git switch -c` failed *after* the files had been replaced, leaving the project half-upgraded and uncommitted. `factory-sync adopt|upgrade --commit` now checks before changing any file that the working tree is clean and that `factory/fcp-<version>` exists neither locally nor on `origin`, and stops with "nothing was changed". Tests: `test_sync_commit_refused_when_branch_exists`, `test_sync_commit_refused_on_dirty_tree`.
 
+## After the security review (22 December 2026)
+
+The hook-level suite grew to 185 scenarios: every confirmed bypass of SEC-FCP-0.2.1 rounds 1–6 is a DENY case, and the legitimate document-role workflow (create own branch, add own document, commit with several `-m`, push, `gh pr create`, `gh issue view/comment`) is an ALLOW case. Document roles no longer read files from the shell. Result on the MacBook (Linux VM): 185/185; tool tests 68/68. The earlier 72-scenario table above is kept as the record of 20 December.
+
 ## Pending before release
 
 1. Live run with Claude Code for the three document roles: `tests/config/RUNBOOK.md` §6, scenarios L-01 … L-15. All 19 tool calls of those scenarios were pre-checked at hook level on 21 December 2026 (19/19 as expected); the live run proves that Claude Code loads the agents with Bash and calls the hooks.
 2. ~~CT-20 rollback~~ done 21 December 2026 (above); repeat step 4 against the release commit.
-3. Security review SEC-FCP-0.2.1, focus: HK-02 allowlist (quote-aware parsing, command substitution, redirects), `pull_request_review` trigger, R-MAIN `require_last_push_approval: false`.
+3. Security review: rounds 1–6 done (`SEC-FCP-0.2.1.md`); fixes after round 6 need an independent review (OI-1) — Human Owner decides.
