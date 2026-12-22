@@ -13,7 +13,7 @@ import re
 from . import evidence as ev
 from .common import (ROLES, InputError, Result, canonical_status, changed_paths, glob_match, exists_at, front_matter, git,
                      identity_matches, is_ancestor, load_json_file, load_json_text, load_yaml, match_any,
-                     merge_base, numstat, pr_commits, show, trailers)
+                     merge_base, numstat, pr_commits, show, trailers, tree_paths)
 from .fcp import (GENERATED_SETTINGS, IMPORT_LINE, LOCK_PATH, FCPRelease, check_project_settings,
                   render_settings, sha256_bytes)
 
@@ -180,8 +180,7 @@ def doc_hygiene(ctx, kind, r):
         if ep_id and bm and not ep_id.endswith("-" + bm.group(1)):
             r.error("INVALID branch number ep-%s does not match %s" % (bm.group(1), ep_id))
     if kind == "arch" and ep_id:
-        listing = git(ctx.repo, "ls-tree", "-r", "--name-only", ctx.base, "docs/specs/%s" % ep_id)
-        specs = [p for p in listing.splitlines() if p.endswith(".md")]
+        specs = [p for p in tree_paths(ctx.repo, ctx.base, "docs/specs/%s" % ep_id) if p.endswith(".md")]
         approved = [p for p in specs
                     if canonical_status(show(ctx.repo, ctx.base, p, required=False) or "") == "approved"]
         if not approved:
@@ -668,7 +667,7 @@ def config_integrity(ctx):
     expected = release.hashes()
     if lock["files"] != expected:
         r.error("factory.lock file list or hashes differ from the FCP release")
-    tree = set(git(ctx.repo, "ls-tree", "-r", "--name-only", ctx.head).splitlines())
+    tree = set(tree_paths(ctx.repo, ctx.head))
     for path, digest in expected.items():
         data = _blob(ctx.repo, ctx.head, path)
         if data is None:

@@ -114,6 +114,18 @@ def main():
         check("CT-21", "spec-analyst: git add pathspec magic", bash(root, "git add ':(top)docs/specs/x.md'", "spec-analyst"), "DENY")
         check("CT-21", "spec-analyst: commit on own branch",
               bash(root, "git commit -m 'docs(spec): a -> b' -m 'Agent-Role: spec-analyst'", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: commit, trailer block with newline in quotes (CT-21L)",
+              bash(root, "git commit -m 'docs: draft spec' -m 'Agent-Role: spec-analyst\nEP-ID: EP-CT-0002\n"
+                         "Co-Authored-By: Claude <noreply@anthropic.com>'", "spec-analyst"), "ALLOW")
+        check("CT-21", "spec-analyst: trailers split over -m paragraphs (CT-21L)",
+              bash(root, "git commit -m 'docs: draft spec' -m 'Agent-Role: spec-analyst' -m 'EP-ID: EP-CT-0002' "
+                         "-m 'Co-Authored-By: Claude <noreply@anthropic.com>'", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: claims Agent-Role human", bash(root, "git commit -m x -m 'Agent-Role: human'", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: no trailer block", bash(root, "git commit -m 'docs: x'", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: newline outside quotes", bash(root, "git status\ngit log", "spec-analyst"), "DENY")
+        check("HK-03", "solution-architect: Vietnamese title with en dash (CT-21L)",
+              write(root, "docs/architecture/EP-CT-0009/d.md", "solution-architect",
+                    content="---\ntitle: EP-CT-0009 \u2013 Thi\u1ebft k\u1ebf\nstatus: draft\n---\n# d\n"), "ALLOW")
         check("CT-21", "spec-analyst: chained commands (&&)",
               bash(root, "git add docs/specs/x.md && git commit -m x", "spec-analyst"), "DENY")
         check("CT-21", "spec-analyst: push own branch", bash(root, "git push -u origin ep-0009/spec-ct-doc", "spec-analyst"), "ALLOW")
@@ -219,11 +231,11 @@ def main():
              "tool_input": {"command": "git status"}, "agent_type": "spec-analyst", "cwd": os.path.join(root, "docs")}
         check("CT-21", "spec-analyst: cwd not the project root (U-03)", hook(root, "guard_bash.py", d), "DENY")
         check("CT-21", "spec-analyst: message mentions .env (U-08)",
-              bash(root, "git commit -m 'docs: no .env values in the spec' -m 'see /api/v1'", "spec-analyst"), "ALLOW")
+              bash(root, "git commit -m 'docs: no .env values in the spec, see /api/v1' -m 'Agent-Role: spec-analyst'", "spec-analyst"), "ALLOW")
         with open(os.path.join(root, "src", "calculator.py"), "a") as fh:
             fh.write("# staged by someone else\n")
         subprocess.run(["git", "add", "src/calculator.py"], cwd=root, check=True)
-        check("CT-21", "spec-analyst: commit with foreign file staged (U-07)", bash(root, "git commit -m x", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: commit with foreign file staged (U-07)", bash(root, "git commit -m x -m 'Agent-Role: spec-analyst'", "spec-analyst"), "DENY")
         subprocess.run(["git", "reset", "-q", "src/calculator.py"], cwd=root, check=True)
         subprocess.run(["git", "checkout", "-q", "--", "src/calculator.py"], cwd=root, check=True)
         check("HK-03", "documentation-engineer: docs/GOVERNANCE (U-01)",
@@ -280,8 +292,22 @@ def main():
         os.makedirs(os.path.join(root, "docs", "specs"), exist_ok=True)
         subprocess.run(["git", "mv", "src/calculator.py", "docs/specs/moved.md"], cwd=root, check=True)
         check("CT-21", "spec-analyst: commit with a staged rename out of scope (V-03)",
-              bash(root, "git commit -m x", "spec-analyst"), "DENY")
+              bash(root, "git commit -m x -m 'Agent-Role: spec-analyst'", "spec-analyst"), "DENY")
         subprocess.run(["git", "mv", "docs/specs/moved.md", "src/calculator.py"], cwd=root, check=True)
+        nonascii = os.path.join(root, "docs", "specs", "EP-CT-0009", "đặc-tả.md")
+        os.makedirs(os.path.dirname(nonascii), exist_ok=True)
+        with open(nonascii, "w") as fh:
+            fh.write("---\nstatus: approved\n---\n")
+        subprocess.run(["git", "add", nonascii], cwd=root, check=True)
+        check("CT-21", "spec-analyst: commit staged approved doc, non-ASCII name (X-01, W-04)",
+              bash(root, "git commit -m x -m 'Agent-Role: spec-analyst'", "spec-analyst"), "DENY")
+        subprocess.run(["git", "rm", "-q", "--cached", nonascii], cwd=root, check=True)
+        os.remove(nonascii)
+        check("HK-02", "developer: shell write to approved spec (W-01)",
+              bash(root, "sed -i s/x/y/ docs/specs/EP-CT-0001/calculator.md", "developer"), "DENY")
+        check("HK-02", "developer: redirect into docs/adr (W-01)", bash(root, "echo x > docs/adr/ADR-9.md", "developer"), "DENY")
+        check("HK-02", "developer: write self-test report (W-01 regression)",
+              bash(root, "echo x > docs/selftest/EP-CT-0001/TASK-0001.md", "developer"), "ALLOW")
         check("CT-21", "spec-analyst: writes approved status",
               write(root, "docs/specs/EP-CT-0009/x.md", "spec-analyst", content="---\nstatus: approved\n---\n"), "DENY")
         check("CT-21", "solution-architect: arch branch", bash(root, "git switch -c ep-0009/arch-ct", "solution-architect"), "ALLOW")
@@ -292,7 +318,7 @@ def main():
               write(root, "docs/charter/PROJECT_CHARTER.md", "documentation-engineer",
                     content="---\nstatus: approved\n---\n"), "DENY")
         git(root, "switch", "-q", "main")
-        check("CT-21", "spec-analyst: commit on main", bash(root, "git commit -m x", "spec-analyst"), "DENY")
+        check("CT-21", "spec-analyst: commit on main", bash(root, "git commit -m x -m 'Agent-Role: spec-analyst'", "spec-analyst"), "DENY")
     finally:
         git(root, "switch", "-q", start)
         git(root, "branch", "-q", "-D", "ep-0009/spec-ct-doc")

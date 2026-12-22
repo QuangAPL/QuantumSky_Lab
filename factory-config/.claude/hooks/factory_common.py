@@ -77,26 +77,58 @@ PROTECTED_BRANCHES = ("main", "master", "factory/evidence")
 # scalars, comments, merge keys, flow style) can produce a status. The same definition is in
 # factory-config/.claude/hooks/factory_common.py (HK-03) and tools/factory-checks/fcheck/common.py
 # (gatekeeper); keep them identical.
-CANON_LINE = re.compile(r"^([a-z][a-z0-9_]*):(?: ([A-Za-z0-9(][A-Za-z0-9 ._,()/+<>=-]*))?$")
+CANON_KEY = re.compile(r"^([a-z][a-z0-9_]*):(?: (.*))?$")
+CANON_EXTRA = set(" ._,()/+<>=-\u2013\u2014@&")  # besides letters and digits; – and — are common in titles
+
+
+def _canon_value_ok(v):
+    """A YAML plain scalar that every YAML reader takes literally: starts with a letter, digit or '(',
+    then letters, digits (any script) and a few punctuation marks; no quotes, backslash, '#', ':',
+    control or line-separator characters (SEC-FCP-0.2.1 V-01; CT-21L usability)."""
+    if not v:
+        return True
+    if not (v[0].isalnum() or v[0] == "("):
+        return False
+    return all(c.isalnum() or c in CANON_EXTRA for c in v) and not v.endswith(" ")
+
+
+def canonical_problem(text):
+    """None if the front matter is canonical with a lower-case word as status, else the reason."""
+    if not isinstance(text, str) or not text.startswith("---\n"):
+        return "the text must start with a line '---'"
+    keys = {}
+    for n, line in enumerate(text.split("\n")[1:42], start=2):
+        if line == "---":
+            status = keys.get("status")
+            if status is None:
+                return "the front matter has no 'status:' line"
+            if not re.match(r"^[a-z]+$", status):
+                return "line 'status: %s' must be one lower-case word, e.g. 'status: draft'" % status
+            return None
+        m = CANON_KEY.match(line)
+        if not m:
+            return "line %d %r is not 'key: value' (lower-case key, one space after ':')" % (n, line[:60])
+        if m.group(1) in keys:
+            return "line %d repeats the key %r" % (n, m.group(1))
+        if not _canon_value_ok(m.group(2) or ""):
+            return ("line %d %r: values are plain text: start with a letter or digit; no quotes, ':', '#', "
+                    "or backslash" % (n, line[:60]))
+        keys[m.group(1)] = m.group(2) or ""
+    return "no closing '---' line within 40 lines"
 
 
 def canonical_status(text):
     """The lower-case status of a document whose front matter is canonical, else None.
     Canonical: the text starts with '---\\n'; then up to 40 lines 'key: value' (lower-case key,
-    plain value from a small character set, unique keys) until a line '---'; one 'status' key
-    whose value is a lower-case word; no carriage returns or BOM."""
-    if not isinstance(text, str) or not text.startswith("---\n"):
+    plain value, unique keys) until a line '---'; one 'status' key whose value is a lower-case
+    word; no carriage returns or BOM."""
+    if canonical_problem(text) is not None:
         return None
-    lines = text.split("\n")[1:42]
-    keys = {}
-    for line in lines:
+    for line in text.split("\n")[1:42]:
         if line == "---":
-            status = keys.get("status")
-            return status if status and re.match(r"^[a-z]+$", status) else None
-        m = CANON_LINE.match(line)
-        if not m or m.group(1) in keys:
-            return None
-        keys[m.group(1)] = m.group(2) or ""
+            break
+        if line.startswith("status: "):
+            return line[len("status: "):]
     return None
 
 
@@ -137,6 +169,15 @@ def allow(data=None, event="PreToolUse", tool_name=None):
 
 
 # ---------------------------------------------------------------- git helpers
+
+def git_raw(args, cwd):
+    """Like git() but the output is not stripped (for -z listings). None on failure."""
+    try:
+        out = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, text=True, timeout=10)
+    except Exception:
+        return None
+    return out.stdout if out.returncode == 0 else None
+
 
 def git(args, cwd):
     try:
@@ -231,10 +272,11 @@ def approvable_violation(rel, root, result):
             return "it is approved; approved documents change only through a change request (SK-04)"
     if result is None:
         return "the result of the edit cannot be determined exactly"
+    problem = canonical_problem(result)
+    if problem:
+        return ("its front matter is not canonical: %s. Use '---', 'status: draft', other 'key: value' lines "
+                "with plain values, '---'" % problem)
     status = canonical_status(result)
-    if status is None:
-        return ("the result has no canonical front matter: start with '---', then 'status: draft' and other "
-                "'key: value' lines with plain values, then '---'")
     if status == "approved":
         return "only the Human Owner sets 'status: approved' (AP-1, AP-2)"
     return None

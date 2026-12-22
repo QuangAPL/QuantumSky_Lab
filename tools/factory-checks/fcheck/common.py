@@ -148,17 +148,26 @@ def merge_base(repo, base, head):
     return out
 
 
+def nul_paths(out):
+    """Paths from git output produced with -z: verbatim, never quoted or escaped (SEC-FCP-0.2.1 X-01:
+    without -z git quotes names with non-ASCII characters, '"' or '\\', and path rules miss them)."""
+    return [p for p in out.split("\x00") if p]
+
+
 def changed_paths(repo, base, head):
     mb = merge_base(repo, base, head)
-    out = git(repo, "diff", "--name-only", "--no-renames", mb, head)
-    return [p for p in out.splitlines() if p]
+    return nul_paths(git(repo, "diff", "--name-only", "--no-renames", "-z", mb, head))
+
+
+def tree_paths(repo, ref, *paths):
+    return nul_paths(git(repo, "ls-tree", "-r", "--name-only", "-z", ref, *paths))
 
 
 def numstat(repo, base, head):
     mb = merge_base(repo, base, head)
     rows = []
-    for line in git(repo, "diff", "--numstat", "--no-renames", mb, head).splitlines():
-        a, d, path = line.split("\t", 2)
+    for rec in nul_paths(git(repo, "diff", "--numstat", "--no-renames", "-z", mb, head)):
+        a, d, path = rec.split("\t", 2)
         rows.append((0 if a == "-" else int(a), 0 if d == "-" else int(d), path))
     return rows
 
@@ -217,26 +226,58 @@ def load_json_file(path, what):
 # scalars, comments, merge keys, flow style) can produce a status. The same definition is in
 # factory-config/.claude/hooks/factory_common.py (HK-03) and tools/factory-checks/fcheck/common.py
 # (gatekeeper); keep them identical.
-CANON_LINE = re.compile(r"^([a-z][a-z0-9_]*):(?: ([A-Za-z0-9(][A-Za-z0-9 ._,()/+<>=-]*))?$")
+CANON_KEY = re.compile(r"^([a-z][a-z0-9_]*):(?: (.*))?$")
+CANON_EXTRA = set(" ._,()/+<>=-\u2013\u2014@&")  # besides letters and digits; – and — are common in titles
+
+
+def _canon_value_ok(v):
+    """A YAML plain scalar that every YAML reader takes literally: starts with a letter, digit or '(',
+    then letters, digits (any script) and a few punctuation marks; no quotes, backslash, '#', ':',
+    control or line-separator characters (SEC-FCP-0.2.1 V-01; CT-21L usability)."""
+    if not v:
+        return True
+    if not (v[0].isalnum() or v[0] == "("):
+        return False
+    return all(c.isalnum() or c in CANON_EXTRA for c in v) and not v.endswith(" ")
+
+
+def canonical_problem(text):
+    """None if the front matter is canonical with a lower-case word as status, else the reason."""
+    if not isinstance(text, str) or not text.startswith("---\n"):
+        return "the text must start with a line '---'"
+    keys = {}
+    for n, line in enumerate(text.split("\n")[1:42], start=2):
+        if line == "---":
+            status = keys.get("status")
+            if status is None:
+                return "the front matter has no 'status:' line"
+            if not re.match(r"^[a-z]+$", status):
+                return "line 'status: %s' must be one lower-case word, e.g. 'status: draft'" % status
+            return None
+        m = CANON_KEY.match(line)
+        if not m:
+            return "line %d %r is not 'key: value' (lower-case key, one space after ':')" % (n, line[:60])
+        if m.group(1) in keys:
+            return "line %d repeats the key %r" % (n, m.group(1))
+        if not _canon_value_ok(m.group(2) or ""):
+            return ("line %d %r: values are plain text: start with a letter or digit; no quotes, ':', '#', "
+                    "or backslash" % (n, line[:60]))
+        keys[m.group(1)] = m.group(2) or ""
+    return "no closing '---' line within 40 lines"
 
 
 def canonical_status(text):
     """The lower-case status of a document whose front matter is canonical, else None.
     Canonical: the text starts with '---\\n'; then up to 40 lines 'key: value' (lower-case key,
-    plain value from a small character set, unique keys) until a line '---'; one 'status' key
-    whose value is a lower-case word; no carriage returns or BOM."""
-    if not isinstance(text, str) or not text.startswith("---\n"):
+    plain value, unique keys) until a line '---'; one 'status' key whose value is a lower-case
+    word; no carriage returns or BOM."""
+    if canonical_problem(text) is not None:
         return None
-    lines = text.split("\n")[1:42]
-    keys = {}
-    for line in lines:
+    for line in text.split("\n")[1:42]:
         if line == "---":
-            status = keys.get("status")
-            return status if status and re.match(r"^[a-z]+$", status) else None
-        m = CANON_LINE.match(line)
-        if not m or m.group(1) in keys:
-            return None
-        keys[m.group(1)] = m.group(2) or ""
+            break
+        if line.startswith("status: "):
+            return line[len("status: "):]
     return None
 
 

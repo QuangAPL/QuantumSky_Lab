@@ -11,8 +11,8 @@ independent-qa / security-reviewer additionally: block mutating Git commands
 installs, and shell writes outside .evidence-out/.
 
 spec-analyst / solution-architect / documentation-engineer (ADR-0004 §3): a
-strict grammar (SEC-FCP-0.2.1). One plain command, no shell syntax ($, backtick, backslash, !,
-newline anywhere; ; & | < > ( ) { } * ? [ ] ~ # = outside quotes), no paths
+strict grammar (SEC-FCP-0.2.1). One plain command, no shell syntax ($, backtick, backslash, !
+anywhere; newline only inside quotes; ; & | < > ( ) { } * ? [ ] ~ # = outside quotes), no paths
 outside the project, no secret files; every program, git/gh subcommand, and
 option on an allowlist: read-only inspection; branch creation, add, commit -m,
 and push of the current branch only on the role's own branch class; gh issue
@@ -293,7 +293,7 @@ def _git_sub(args):
 # strings, and every program, subcommand, and option must be on an allowlist. Anything else is
 # refused. With the characters below banned, shlex and bash split the command identically.
 
-DOC_ALWAYS_FORBIDDEN = set("$`\\!\n\r\x00")        # special even inside double quotes
+DOC_ALWAYS_FORBIDDEN = set("$`\\!\r\x00")        # special even inside double quotes
 DOC_UNQUOTED_FORBIDDEN = set(";&|<>(){}*?[]~#=^\t")  # special only outside quotes (^: zsh EXTENDED_GLOB, U-05)
 
 # Document roles read files with the Read, Grep, and Glob tools (governed by the Read deny rules),
@@ -329,7 +329,9 @@ def _doc_scan(cmd):
         if c in DOC_ALWAYS_FORBIDDEN:
             bad.add(c)
         elif state is None:
-            if c in ("'", '"'):
+            if c == "\n":
+                bad.add(c)  # a newline outside quotes separates commands; inside quotes it is text
+            elif c in ("'", '"'):
                 state = c
             elif c in DOC_UNQUOTED_FORBIDDEN:
                 bad.add(c)
@@ -476,11 +478,22 @@ def check_doc_strict(ctx, tokens):
                     ctx.deny("'git commit' accepts only -m '<message>' options for role '%s' (refused: %s)"
                              % (ctx.role, rest[i]))
                 i += 2
-            raw = fc.git(["diff", "--cached", "--raw", "--no-renames", "--no-ext-diff"], ctx.root)
+            # Git reads trailers only from the last paragraph: the last -m must be the trailer block,
+            # and it must name this role (CT-21L: separate -m paragraphs lost the Agent-Role trailer).
+            block = [l.strip() for l in rest[-1].strip().split("\n")]
+            roles = [l.split(":", 1)[1].strip() for l in block if l.lower().startswith("agent-role:")]
+            if not all(re.match(r"^[A-Za-z][A-Za-z0-9-]*: \S", l) for l in block) or roles != [ctx.role]:
+                ctx.deny("the last -m must be the trailer block with 'Agent-Role: %s' and only 'Key: value' lines, "
+                         "e.g. git commit -m 'docs: draft spec' -m 'Agent-Role: %s\nEP-ID: EP-XXX-0001' "
+                         "(one -m, lines separated by newlines inside the quotes)" % (ctx.role, ctx.role))
+            raw = fc.git_raw(["diff", "--cached", "--raw", "--no-renames", "--no-ext-diff", "-z"], ctx.root)
             if raw is None:
                 ctx.deny("could not read the index before the commit (fail closed)")
-            for line in raw.splitlines():
-                meta, _, path = line.partition("\t")
+            fields = raw.split("\x00")
+            entries = list(zip(fields[0::2], fields[1::2]))  # (":old new sha sha status", path), verbatim (X-01)
+            for meta, path in entries:
+                if not meta:
+                    continue
                 new_mode = meta.split()[1] if len(meta.split()) > 1 else ""
                 if new_mode not in ("100644", "000000"):
                     ctx.deny("the index holds '%s' with mode %s; role '%s' commits plain files only "

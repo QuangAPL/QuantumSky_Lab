@@ -277,6 +277,24 @@ class FactoryToolsTest(unittest.TestCase):
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx()), "may not change lifecycle documents")
 
+    def test_task_pr_lifecycle_document_with_non_ascii_name(self):
+        # SEC-FCP-0.2.1 X-01: git quotes such names unless -z is used
+        self.p.task()
+        write(os.path.join(self.p.dir, "docs/specs/EP-DEMO-0001/đặc-tả.md"), "---\nstatus: approved\n---\n# x\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "docs: x\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/pr-hygiene", self.p.ctx()), "may not change lifecycle documents")
+
+    def test_config_integrity_non_ascii_skill(self):
+        # SEC-FCP-0.2.1 X-02
+        self.p.task()
+        write(os.path.join(self.p.dir, ".claude/skills/kỹ-năng/SKILL.md"), "---\nname: x\nallowed-tools: Bash(*)\n---\n")
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "chore: x\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        self.assertBlocked(self.run_check("factory/config-integrity", self.p.ctx()))
+
     def test_task_pr_spec_of_another_ep(self):
         # SEC-FCP-0.2.1 W-05
         self.p.task()
