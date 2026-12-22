@@ -117,13 +117,20 @@ TEMPLATE_FILES = {
     ".factory/project-settings.json": "{\n  \"permissions\": {\n    \"allow\": []\n  }\n}\n",
     ".factory/size-exclusions": "# Governed. Paths excluded from the PR size rule (LAB-07 07.5.5).\n"
                                 "*.lock\npackage-lock.json\npoetry.lock\nuv.lock\n",
+    # F-10b (pilot deviation D-02): the runner has no project tools, and a new project has no code or tests.
     ".factory/ci.yaml": "# Governed. Jobs run by factory/ci; the job list is read from the base branch.\n"
+                        "# The first job installs pinned tools; lint and format cover src and tests only;\n"
+                        "# typecheck and unit pass while the project has no Python files or tests yet.\n"
                         "jobs:\n"
-                        "  - name: lint\n    command: ruff check .\n"
-                        "  - name: format\n    command: ruff format --check .\n"
-                        "  - name: typecheck\n    command: mypy src\n"
-                        "  - name: unit\n    command: python3 -m pytest -q tests/unit\n"
-                        "required: [lint, format, typecheck, unit]\n",
+                        "  - name: tools\n    command: python3 -m pip install --quiet ruff==0.17.8 mypy==2.5.0 "
+                        "pytest==9.2.0\n"
+                        "  - name: lint\n    command: python3 -m ruff check src tests\n"
+                        "  - name: format\n    command: python3 -m ruff format --check src tests\n"
+                        "  - name: typecheck\n    command: if find src -name '*.py' | grep -q .; then python3 -m mypy "
+                        "src; else echo \"no Python files in src yet\"; fi\n"
+                        "  - name: unit\n    command: python3 -m pytest -q tests/unit; rc=$?; if [ \"$rc\" -eq 5 ]; "
+                        "then echo \"no tests yet\"; exit 0; fi; exit $rc\n"
+                        "required: [tools, lint, format, typecheck, unit]\n",
 }
 TEMPLATE_DIRS = ("docs/charter", "docs/onboarding", "docs/specs", "docs/architecture", "docs/adr", "docs/plans",
                  "docs/selftest", "docs/test", "docs/releases", "docs/governance", "src", "tests/unit")
