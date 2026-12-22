@@ -25,9 +25,9 @@ Release history of the Factory Configuration Package (FCP) and the Project Onboa
 ### Changed
 - LAB-07 PR-01/PR-02 and related references in LAB-08, LAB-09, and LAB-09-POK now allow a personal account and public repositories on GitHub Free (ADR-0001).
 
-## [FCP 0.2.1] — draft (20 December 2026)
+## [FCP 0.2.1] — released 22 December 2026 (pilot project only)
 
-Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot findings F-05 … F-09.
+Approved by the Human Owner on 22 December 2026. Implements ADR-0004 (lifecycle document pull requests) after pilot findings F-05 … F-09.
 
 - Gatekeeper: third PR class for the Project Charter (`charter/<slug>`), specification (`ep-NNNN/spec-<slug>`), and architecture (`ep-NNNN/arch-<slug>`). `factory/pr-hygiene` checks author (ID-DEV), title, document area, AP-0 (spec, arch), an approved specification on the base (arch), `status: approved` on every changed document, and the Human Owner's approving review at the head SHA; `factory/self-test` and `factory/qa-decision` are NOT APPLICABLE.
 - `pr_context.py` records PR reviews; `factory-gatekeeper.yml` also runs on `pull_request_review` (submitted, dismissed).
@@ -43,7 +43,7 @@ Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot
 - Security review SEC-FCP-0.2.1, six independent rounds (`docs/validation/SEC-FCP-0.2.1*.md`). Resulting changes: document roles run only git/gh workflow commands under a strict grammar and read files with Read/Grep/Glob; HK-03 matches paths case-insensitively, governs Git control files, judges the exact resulting text, and accepts lifecycle documents only with canonical front matter that is not approved; the gatekeeper reads status only from canonical front matter, refuses lifecycle documents and Git control files in task PRs, and requires the PR's own EP specification; more Read deny rules; `MultiEdit` covered by HK-03. Hook-level suite 185/185, tool tests 68/68.
 - Migration: lifecycle documents must use canonical front matter (`---`, `status: <word>` and `key: value` lines with plain values, `---`) before a project's next task PR.
 - Security review rounds 7–10: git paths parsed with `-z`; config-integrity case-insensitive, no links or submodules in governed areas, agent control folders and files (`.claude`, `.github`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`, `CODEOWNERS`) only at their root locations; CODEOWNERS exactly `* @owner` in plain ASCII; per-file text-mode secret scan; case-insensitive security-relevant paths. Live CT of the document roles passed (CT-21L). Hook-level 201/201, tools 78/78.
-- Pending before release: Human Owner release decision.
+- Migration for projects on 0.2.0: `factory-sync upgrade` pull request by ID-SYNC, then `apply_rulesets.py` for R-MAIN (`require_last_push_approval: false`); lifecycle documents must use canonical front matter.
 
 ## [FCP 0.2.0] — 19 December 2026
 

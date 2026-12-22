@@ -6,7 +6,7 @@
 | Dates | 21–22 December 2026 |
 | Method | Six rounds, each by a new independent review agent that had not seen the code or the fixes; every round after the first reviewed the fixes of the round before. Findings were confirmed by running them in sandboxes. |
 | Round reports | `SEC-FCP-0.2.1-r1.md` … `SEC-FCP-0.2.1-r10.md` (this folder) |
-| Outcome | **No open High finding after round 10.** Ten rounds; every High finding of rounds 1–9 was fixed and re-reviewed. Remaining Medium/Low items are accepted residual risks or planned for FCP 0.3.0 (table below). Release decision: Human Owner. |
+| Outcome | **No open High finding after round 10.** Ten rounds; every High finding of rounds 1–9 was fixed and re-reviewed. Remaining Medium/Low items are accepted residual risks or planned for FCP 0.3.0 (table below). **Released by the Human Owner on 22 December 2026** with the accepted residual risks below. |
 
 ## What the rounds found and how it was fixed
 

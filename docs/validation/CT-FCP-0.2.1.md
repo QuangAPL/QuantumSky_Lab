@@ -1,8 +1,8 @@
-# CT-FCP-0.2.1 — Configuration Test Record (draft)
+# CT-FCP-0.2.1 — Configuration Test Record
 
 | Field | Value |
 |---|---|
-| FCP | 0.2.1 (draft, ADR-0004) |
+| FCP | 0.2.1 (ADR-0004), released 22 December 2026 for the pilot project |
 | Date | 20 December 2026 |
 | Scope | Hook level (Layer A+ code), tool tests, CT-20 rollback, security review (SEC-FCP-0.2.1), live Claude Code run of the document roles (CT-21L) |
 

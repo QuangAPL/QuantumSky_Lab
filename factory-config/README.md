@@ -1,6 +1,6 @@
 # Factory Configuration Package (FCP) — Source
 
-Source of the FCP defined in LAB-06. `tools/factory-sync` installs it into project repositories and pins it in each project's `.claude/factory.lock` (D4). Released: **FCP 0.2.0** (19 December 2026, pilot project only) and **FCP 0.1.0** (factory-internal). 0.2.0 adds the gatekeeper and QA workflows and the EP/Task link lines in the PR template; see `docs/validation/CT-FCP-0.2.0.md` and `SEC-FCP-0.2.0.md`. `factory-sync` installs only released versions, read from the commit that released them.
+Source of the FCP defined in LAB-06. `tools/factory-sync` installs it into project repositories and pins it in each project's `.claude/factory.lock` (D4). Released: **FCP 0.2.1** (22 December 2026, pilot project only), **FCP 0.2.0** (19 December 2026, pilot) and **FCP 0.1.0** (factory-internal). 0.2.1 adds lifecycle document pull requests (ADR-0004) and the hardening from ten security review rounds; see `docs/validation/CT-FCP-0.2.1.md` and `SEC-FCP-0.2.1.md`. 0.2.0 added the gatekeeper and QA workflows. `factory-sync` installs only released versions, read from the commit that released them.
 
 ```text
 factory-config/
