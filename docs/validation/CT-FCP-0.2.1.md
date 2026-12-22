@@ -104,6 +104,8 @@ Throwaway project (bootstrap, project files `src/app.py` and an approved `docs/s
 
 `verify` at step 4 is BLOCKED for the same reason as 1a; repeat step 4 against the release commit when FCP 0.2.1 is released.
 
+**Repeated with the release commit `a77422b` (22 December 2026):** adopt 0.2.0 → upgrade 0.2.1 → rollback 0.2.0 → upgrade 0.2.1; `verify` OPEN at every step; project files unchanged.
+
 **Finding F-10 (fixed).** The first run failed at step 4: `factory/fcp-0.2.1` still existed from step 1, so `git switch -c` failed *after* the files had been replaced, leaving the project half-upgraded and uncommitted. `factory-sync adopt|upgrade --commit` now checks before changing any file that the working tree is clean and that `factory/fcp-<version>` exists neither locally nor on `origin`, and stops with "nothing was changed". Tests: `test_sync_commit_refused_when_branch_exists`, `test_sync_commit_refused_on_dirty_tree`.
 
 ## After the security review (22 December 2026)
