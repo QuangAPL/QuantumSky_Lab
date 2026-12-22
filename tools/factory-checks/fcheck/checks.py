@@ -13,13 +13,16 @@ import re
 from . import evidence as ev
 from .common import (ROLES, InputError, Result, canonical_status, changed_paths, glob_match, exists_at, front_matter, git,
                      identity_matches, is_ancestor, load_json_file, load_json_text, load_yaml, match_any,
-                     merge_base, numstat, pr_commits, show, trailers, tree_paths)
+                     merge_base, numstat, pr_commits, show, trailers, tree_entries, tree_paths)
 from .fcp import (GENERATED_SETTINGS, IMPORT_LINE, LOCK_PATH, FCPRelease, check_project_settings,
                   render_settings, sha256_bytes)
 
 BRANCH_RE = re.compile(r"^ep-([0-9]{4})/task-([0-9]{4})-[a-z0-9-]+$")
 TITLE_RE = re.compile(r"^\[(EP-[A-Z0-9]+(?:-[A-Z0-9]+)*-([0-9]{4}))\]\[(TASK-([0-9]{4}))\]\s+\S")
 SPEC_LINK_RE = re.compile(r"(docs/specs/[A-Za-z0-9._/-]+\.md)")
+CONTROL_DIRS = (".claude", ".github")
+CONTROL_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json", "codeowners")
+CONTROL_ALLOWED = ("CLAUDE.md", ".github/CODEOWNERS")
 LIFECYCLE_AREAS = ("docs/specs/**", "docs/architecture/**", "docs/adr/**", "docs/charter/**")
 SIZE_THRESHOLD = 400
 EXECUTABLE_STATES = ("READY", "IN_PROGRESS")
@@ -450,7 +453,8 @@ def ci(ctx):
 def _applicable(ctx, key, label):
     app = ctx.applicability()
     paths = changed_paths(ctx.repo, ctx.base, ctx.head)
-    hits = [p for p in paths if match_any(p, app.get(key) or [])]
+    pats = [str(x).casefold() for x in (app.get(key) or [])]
+    hits = [p for p in paths if match_any(p.casefold(), pats)]  # macOS paths are case-insensitive (Y-04)
     by_label = label in ctx.labels()
     return bool(hits or by_label), hits, by_label, app
 
@@ -675,6 +679,27 @@ def config_integrity(ctx):
         elif sha256_bytes(data) != digest:
             r.error("FCP file modified: %s" % path)
 
+    # Case variants, symbolic links and submodules in governed areas (SEC-FCP-0.2.1 Y-01, Y-02):
+    # on macOS .Claude/ is .claude/, and Claude Code follows links that the checks below would not read.
+    # Agent and GitHub control files exist only at their root locations (SEC-FCP-0.2.1 Z-01, Z-03):
+    # Claude Code also loads nested .claude/ folders, CLAUDE.md, CLAUDE.local.md, AGENTS.md, .mcp.json.
+    for mode, path in tree_entries(ctx.repo, ctx.head):
+        low = path.casefold()
+        parts = low.split("/")
+        governed = parts[0] in CONTROL_DIRS or any(x in CONTROL_DIRS for x in parts) or \
+            parts[-1] in CONTROL_NAMES
+        if not governed:
+            continue
+        if mode in ("120000", "160000"):
+            r.error("symbolic link or submodule in a governed area: %s" % path)
+        elif any(x in CONTROL_DIRS for x in parts[1:]) or parts[0] in CONTROL_DIRS and \
+                not path.startswith((".claude/", ".github/")):
+            r.error("agent or GitHub control folder outside the repository root, or with a different letter "
+                    "case: %s" % path)
+        elif parts[-1] in CONTROL_NAMES and path not in CONTROL_ALLOWED:
+            r.error("agent control file outside its root location: %s (allowed: %s)"
+                    % (path, ", ".join(sorted(CONTROL_ALLOWED))))
+
     # Unauthorized additions inside FCP-owned directories
     for path in sorted(tree):
         if path in expected or not path.startswith(".claude/"):
@@ -684,7 +709,7 @@ def config_integrity(ctx):
         elif path.startswith(".claude/rules/"):
             if not re.search(r"^# P-\d+", show(ctx.repo, ctx.head, path) or "", re.M):
                 r.error("project rule %s must be a P-xx rule" % path)
-        elif path.startswith(".claude/skills/") and path.endswith("SKILL.md"):
+        elif path.startswith(".claude/skills/") and path.casefold().endswith("skill.md"):
             fm = front_matter(show(ctx.repo, ctx.head, path))
             if "allowed-tools" in fm or "hooks" in fm:
                 r.error("project skill %s uses allowed-tools or hooks (LAB-06 06.5.4)" % path)
@@ -728,10 +753,17 @@ def config_integrity(ctx):
     for f in (".factory/applicability.yaml", ".factory/size-exclusions", ".factory/ci.yaml", ".github/CODEOWNERS"):
         if f not in tree:
             r.error("required governed file missing: %s" % f)
-    co = show(ctx.repo, ctx.head, ".github/CODEOWNERS", required=False) or ""
+    co_raw = _blob(ctx.repo, ctx.head, ".github/CODEOWNERS") or b""
     owner = ctx.policy.get("human_owner")
-    if not re.search(r"^\*\s+@%s\s*$" % re.escape(owner or "-"), co, re.M):
-        r.error("CODEOWNERS must assign '*' to @%s" % owner)
+    # Read it the way GitHub does: lines split on \n only. Plain ASCII without CR or other control
+    # characters and a small size, so that no reader sees different lines (SEC-FCP-0.2.1 AA-01, AA-02).
+    if len(co_raw) > 4096 or any(b > 126 or (b < 32 and b != 10) for b in co_raw):
+        r.error("CODEOWNERS must be plain ASCII text under 4 KB without carriage returns or control characters")
+    co = co_raw.decode("ascii", errors="replace")
+    rules = [l.strip(" ") for l in co.split("\n") if l.strip(" ") and not l.strip(" ").startswith("#")]
+    if rules != ["* @%s" % owner]:
+        # any further line could take paths away from the Human Owner (SEC-FCP-0.2.1 Z-07)
+        r.error("CODEOWNERS must contain exactly one rule, '* @%s' (found %d rule lines)" % (owner, len(rules)))
 
     # FCP-owned changes only through factory-sync (ID-SYNC)
     if ctx.pr:

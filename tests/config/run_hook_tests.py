@@ -308,6 +308,10 @@ def main():
         check("HK-02", "developer: redirect into docs/adr (W-01)", bash(root, "echo x > docs/adr/ADR-9.md", "developer"), "DENY")
         check("HK-02", "developer: write self-test report (W-01 regression)",
               bash(root, "echo x > docs/selftest/EP-CT-0001/TASK-0001.md", "developer"), "ALLOW")
+        for target in ("src/.claude/skills/x/SKILL.md", "src/AGENTS.md", ".mcp.json", "src/CLAUDE.local.md"):
+            check("HK-03", "developer: agent control file %s (Z-02)" % target, write(root, target, "developer"), "DENY")
+        check("HK-02", "developer: ln -s into src/.claude (Z-02)", bash(root, "ln -s ../docs src/.claude", "developer"), "DENY")
+        check("HK-03", "developer: ordinary source file still allowed", write(root, "src/util.py", "developer"), "ALLOW")
         check("CT-21", "spec-analyst: writes approved status",
               write(root, "docs/specs/EP-CT-0009/x.md", "spec-analyst", content="---\nstatus: approved\n---\n"), "DENY")
         check("CT-21", "solution-architect: arch branch", bash(root, "git switch -c ep-0009/arch-ct", "solution-architect"), "ALLOW")

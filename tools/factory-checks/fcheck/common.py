@@ -159,6 +159,15 @@ def changed_paths(repo, base, head):
     return nul_paths(git(repo, "diff", "--name-only", "--no-renames", "-z", mb, head))
 
 
+def tree_entries(repo, ref):
+    """(mode, path) for every entry of the tree, verbatim (-z)."""
+    out = []
+    for rec in nul_paths(git(repo, "ls-tree", "-r", "-z", ref)):
+        meta, _, path = rec.partition("\t")
+        out.append((meta.split()[0], path))
+    return out
+
+
 def tree_paths(repo, ref, *paths):
     return nul_paths(git(repo, "ls-tree", "-r", "--name-only", "-z", ref, *paths))
 

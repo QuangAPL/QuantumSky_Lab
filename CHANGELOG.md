@@ -42,7 +42,8 @@ Not released. Implements ADR-0004 (lifecycle document pull requests) after pilot
 - LAB-04, LAB-05, LAB-06, LAB-07, LAB-09 at version 1.1 with ADR-0004 applied and revision records.
 - Security review SEC-FCP-0.2.1, six independent rounds (`docs/validation/SEC-FCP-0.2.1*.md`). Resulting changes: document roles run only git/gh workflow commands under a strict grammar and read files with Read/Grep/Glob; HK-03 matches paths case-insensitively, governs Git control files, judges the exact resulting text, and accepts lifecycle documents only with canonical front matter that is not approved; the gatekeeper reads status only from canonical front matter, refuses lifecycle documents and Git control files in task PRs, and requires the PR's own EP specification; more Read deny rules; `MultiEdit` covered by HK-03. Hook-level suite 185/185, tool tests 68/68.
 - Migration: lifecycle documents must use canonical front matter (`---`, `status: <word>` and `key: value` lines with plain values, `---`) before a project's next task PR.
-- Pending before release: live CT run (Claude Code, runbook §6); independent review of the fixes made after round 6 (OI-1); Human Owner release decision.
+- Security review rounds 7–10: git paths parsed with `-z`; config-integrity case-insensitive, no links or submodules in governed areas, agent control folders and files (`.claude`, `.github`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`, `CODEOWNERS`) only at their root locations; CODEOWNERS exactly `* @owner` in plain ASCII; per-file text-mode secret scan; case-insensitive security-relevant paths. Live CT of the document roles passed (CT-21L). Hook-level 201/201, tools 78/78.
+- Pending before release: Human Owner release decision.
 
 ## [FCP 0.2.0] — 19 December 2026
 

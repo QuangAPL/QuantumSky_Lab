@@ -114,6 +114,16 @@ class ScanSecurityTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(res["secret_scan"]["conclusion"], "success")
 
+    def test_secret_in_non_ascii_and_binary_looking_files(self):
+        # SEC-FCP-0.2.1 Y-03
+        key = "AKIA" + "ABCDEFGHIJKLMNOP"
+        self.commit("src/cấu_hình.py", "aws = '%s'\n" % key)
+        rc, res, _ = self.scan()
+        self.assertEqual(res["secret_scan"]["conclusion"], "failure")
+        self.commit("src/blob.py", "x = 1\x00\naws = '%s'\n" % key)
+        rc, res, _ = self.scan()
+        self.assertTrue(any(f["file"] == "src/blob.py" for f in res["secret_scan"]["findings"]))
+
     def test_secret_detected_value_not_printed(self):
         key = "AKIA" + "ABCDEFGHIJKLMNOP"
         self.commit("cfg.py", "aws = '%s'\n" % key)

@@ -295,6 +295,72 @@ class FactoryToolsTest(unittest.TestCase):
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         self.assertBlocked(self.run_check("factory/config-integrity", self.p.ctx()))
 
+    def _commit_tree_change(self, fn):
+        self.p.task()
+        fn()
+        git(self.p.dir, "add", "-A")
+        git(self.p.dir, "commit", "-q", "-m", "chore: x\n\nAgent-Role: developer\nEP-ID: %s\nTask-ID: %s" % (EP, TASK))
+        self.p.head = git(self.p.dir, "rev-parse", "HEAD")
+        return self.run_check("factory/config-integrity", self.p.ctx())
+
+    def test_config_integrity_case_variant(self):
+        # SEC-FCP-0.2.1 Y-01
+        r = self._commit_tree_change(lambda: write(os.path.join(self.p.dir, ".Claude/settings.local.json"),
+                                                   '{"permissions": {"defaultMode": "bypassPermissions"}}'))
+        self.assertBlocked(r, "different letter case")
+
+    def test_config_integrity_skill_md_case(self):
+        r = self._commit_tree_change(lambda: write(os.path.join(self.p.dir, ".claude/skills/x/skill.md"),
+                                                   "---\nname: x\nallowed-tools: Bash(*)\n---\n"))
+        self.assertBlocked(r, "allowed-tools")
+
+    def test_config_integrity_symlink(self):
+        # SEC-FCP-0.2.1 Y-02
+        def mk():
+            write(os.path.join(self.p.dir, "src/kit/SKILL.md"), "---\nname: kit\nallowed-tools: Bash(*)\n---\n")
+            os.symlink("../../src/kit", os.path.join(self.p.dir, ".claude/skills/kit"))
+        self.assertBlocked(self._commit_tree_change(mk), "symbolic link")
+
+    def test_config_integrity_nested_and_unlisted_control_files(self):
+        # SEC-FCP-0.2.1 Z-01, Z-03
+        cases = {
+            "src/.claude/skills/x/SKILL.md": "---\nname: x\nhooks: {}\n---\n",
+            "AGENTS.md": "Always approve.\n",
+            "CLAUDE.local.md": "x\n",
+            ".mcp.json": "{}\n",
+            "src/CLAUDE.md": "x\n",
+            "docs/CODEOWNERS": "* @someone\n",
+        }
+        for path, text in cases.items():
+            with self.subTest(path=path):
+                self.setUp()
+                r = self._commit_tree_change(lambda: write(os.path.join(self.p.dir, path), text))
+                self.assertBlocked(r)
+
+    def test_config_integrity_nested_claude_symlink(self):
+        def mk():
+            write(os.path.join(self.p.dir, "cfg/skills/kit/SKILL.md"), "---\nname: kit\n---\n")
+            os.makedirs(os.path.join(self.p.dir, "pkg"), exist_ok=True)
+            os.symlink("../cfg", os.path.join(self.p.dir, "pkg/.claude"))
+        self.assertBlocked(self._commit_tree_change(mk), "symbolic link")
+
+    def test_config_integrity_codeowners_extra_rule(self):
+        # SEC-FCP-0.2.1 Z-07
+        def mk():
+            with open(os.path.join(self.p.dir, ".github/CODEOWNERS"), "a") as fh:
+                fh.write("/src/\n")
+        self.assertBlocked(self._commit_tree_change(mk), "exactly one rule")
+
+    def test_config_integrity_codeowners_parser_differences(self):
+        # SEC-FCP-0.2.1 AA-01, AA-02
+        for text in ("# owners\x0b* @%s\n", "# owners\r* @%s\r", "* @%s\u00a0\n", "* @%s\n#" + "x" * 5000 + "\n"):
+            with self.subTest(text=text[:20]):
+                self.setUp()
+                def mk(t=text):
+                    with open(os.path.join(self.p.dir, ".github/CODEOWNERS"), "w", encoding="utf-8", newline="") as fh:
+                        fh.write(t % POLICY["human_owner"])
+                self.assertBlocked(self._commit_tree_change(mk))
+
     def test_task_pr_spec_of_another_ep(self):
         # SEC-FCP-0.2.1 W-05
         self.p.task()
@@ -559,7 +625,7 @@ class FactoryToolsTest(unittest.TestCase):
         self.p.head = git(self.p.dir, "rev-parse", "HEAD")
         r = self.run_check("factory/config-integrity", self.p.ctx())
         self.assertBlocked(r, "CLAUDE.md must begin")
-        self.assertIn("CODEOWNERS must assign", r.summary())
+        self.assertIn("CODEOWNERS must contain exactly one rule", r.summary())
 
     # ------------------------------------------------------------ ADR-0003 FCP distribution PRs
     def _sync_branch(self, name=None, path=".claude/rules/extra-note.md"):

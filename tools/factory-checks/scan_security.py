@@ -30,23 +30,30 @@ SKIP_SECRET_FILES = re.compile(r"(^|/)\.env\.example$|\.(png|jpg|jpeg|gif|pdf|zi
 
 
 def secret_scan(repo, base, head):
+    """Scan added lines file by file. File names come from a -z listing, so quoted names (non-ASCII,
+    '"', backslash) are scanned too; --text scans files git would call binary (SEC-FCP-0.2.1 Y-03)."""
     mb = merge_base(repo, base, head)
-    diff = subprocess.run(["git", "-C", repo, "diff", "-U0", "--no-color", mb, head],
-                          capture_output=True, text=True, errors="replace").stdout
-    findings, path, line_no = [], None, 0
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-        elif line.startswith("@@"):
-            m = re.search(r"\+(\d+)", line)
-            line_no = int(m.group(1)) - 1 if m else 0
-        elif line.startswith("+") and path:
-            line_no += 1
-            if SKIP_SECRET_FILES.search(path):
+    names = subprocess.run(["git", "-C", repo, "diff", "--name-only", "--no-renames", "--diff-filter=AMCRT", "-z",
+                            mb, head], capture_output=True, text=True, errors="replace").stdout
+    findings = []
+    for path in [p for p in names.split("\x00") if p]:
+        if SKIP_SECRET_FILES.search(path):
+            continue
+        diff = subprocess.run(["git", "-C", repo, "diff", "-U0", "--no-color", "--text", "--no-ext-diff",
+                               "--no-textconv", mb, head, "--", ":(literal)" + path],
+                              capture_output=True, text=True, errors="replace").stdout
+        line_no = 0
+        for line in diff.splitlines():
+            if line.startswith(("+++ ", "--- ")):
                 continue
-            for label, rx in SENSITIVE:
-                if rx.search(line[1:]):
-                    findings.append({"file": path, "line": line_no, "type": label})
+            if line.startswith("@@"):
+                m = re.search(r"\+(\d+)", line)
+                line_no = int(m.group(1)) - 1 if m else 0
+            elif line.startswith("+"):
+                line_no += 1
+                for label, rx in SENSITIVE:
+                    if rx.search(line[1:]):
+                        findings.append({"file": path, "line": line_no, "type": label})
     return {"conclusion": "failure" if findings else "success", "findings": findings}
 
 

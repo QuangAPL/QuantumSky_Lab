@@ -240,13 +240,18 @@ def match_any(rel, patterns):
 
 
 GIT_CONTROL = (".git", ".gitattributes", ".gitmodules")
+AGENT_CONTROL_DIRS = (".claude", ".github")
+AGENT_CONTROL_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json", "codeowners")
 
 
 def is_governed(rel):
-    """Governed paths, plus Git control files at any depth: a .gitattributes can re-encode or
-    filter what is committed (SEC-FCP-0.2.1 V-02), a .git component is repository internals."""
+    """Governed paths, plus at any depth: Git control files (a .gitattributes can re-encode or filter
+    what is committed, SEC-FCP-0.2.1 V-02), .claude/.github folders and agent instruction files that
+    Claude Code or GitHub would load (Z-01, Z-02, Z-03)."""
     parts = rel.casefold().split("/")
-    if any(x in GIT_CONTROL for x in parts):
+    if any(x in GIT_CONTROL or x in AGENT_CONTROL_DIRS for x in parts):
+        return True
+    if parts and parts[-1] in AGENT_CONTROL_NAMES:
         return True
     return match_any(rel, GOVERNED)
 
